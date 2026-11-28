@@ -45,6 +45,12 @@ swiftc apple/ToneDashboardApps/APIClient.swift apple/ToneDashboardApps/Dashboard
 
 CI ejecuta regresiones de servidor y tracker, pruebas de la interfaz común, seguridad del contenedor, el modelo del widget de uso y compilaciones macOS/iOS. La migración se valida además contra servicios y datos reales; los informes privados no se publican.
 
+`scripts/browser-check.mjs` también verifica en varios anchos que los cuatro destinos visibles de la barra inferior del móvil ocupen el mismo espacio y queden centrados de manera uniforme. La sección de equipos identifica el ordenador anfitrión como Mac Studio.
+
+Las compilaciones Release de macOS e iOS Simulator pueden generarse con Xcode. Para instalar la versión de iOS en un iPhone físico se necesita firmar el target iOS con un equipo de desarrollo y un perfil de aprovisionamiento válidos; una compilación de simulador no se instala en el teléfono.
+
+La portada reúne «Calendario Antón» y el próximo partido del Dépor/Barça. Para el calendario, configura en `server/.env` `NEXTCLOUD_CALENDAR_ICS_URL` con un enlace HTTPS de suscripción de solo lectura. Ese enlace es un secreto: no lo añadas a Git ni lo pegues en incidencias. El servidor limita la lectura a 1 MB, desactiva redirecciones y conserva los eventos solo en memoria; procesa recurrencias y excepciones de calendario. Para los partidos, configura `FOOTBALL_FIXTURES_FILE` con el JSON de calendario. El enfrentamiento común se muestra una sola vez y solo se añaden competición/emisión cuando están verificadas; las fuentes no verificadas quedan vacías.
+
 ## Funciones actuales
 
 - **Tonetti:** conversaciones persistentes, historial paginado, Markdown seguro, recuperación de contexto y adjuntos privados de texto, PDF, DOCX e imágenes. Las acciones sensibles se preparan como planes confirmables y las tareas permitidas tienen identificadores y límites fijos.
@@ -53,6 +59,7 @@ CI ejecuta regresiones de servidor y tracker, pruebas de la interfaz común, seg
 - **Organizer y Emby:** clasificación y revisión de archivos, reglas recordadas, cuarentena, publicación SFTP segura, refresco de bibliotecas y métricas de almacenamiento y sistema.
 - **Ofertas:** seguimiento de PS5, Switch y productos EAN, agrupación por producto, altas y bajas persistentes, alertas configurables e historial de avisos por Telegram.
 - **Calendario de anime:** seguimiento de series, portadas, episodios y anuncios oficiales, fechas japonesas separadas del doblaje castellano y calendario privado suscribible.
+- **Agenda de portada:** próximos eventos de Nextcloud por feed ICS privado y próximos partidos del Dépor y Barça desde un calendario JSON local. El servidor mantiene la información del calendario en memoria y evita duplicar un enfrentamiento compartido.
 - **Tareas programadas:** catálogo de automatizaciones Codex y trabajos internos, horarios, requisitos, resultados documentados y ejecución manual de los perfiles expresamente autorizados.
 - **Diagnóstico y copias:** servicios, métricas, actividad, logs, exportación sin secretos y copias SQLite verificadas con retención limitada.
 - **Apps Apple:** interfaz web común dentro de contenedores SwiftUI/WebKit, credenciales separadas por servidor en el llavero y descargas/compartición nativas.

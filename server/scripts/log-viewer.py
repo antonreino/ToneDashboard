@@ -479,6 +479,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/dashboard":
             section=parse_qs(parsed.query).get('section',['all'])[0]
+            import home_agenda
             page=download_page()
             data = {
                 "services": snapshots.get("services", 10, lambda: {name: service_state(label) for name, label in SERVICES.items()}),
@@ -491,6 +492,7 @@ class Handler(BaseHTTPRequestHandler):
                 "emby_disk": emby_storage_snapshot(),
                 "emby_system": emby_system_snapshot(),
                 "system": snapshots.get("system", 10, mac_system_snapshot) if section in ("all","equipos") else {},
+                "agenda": snapshots.get("home_agenda", 600, home_agenda.snapshot),
             }
             self.send_bytes(json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             return

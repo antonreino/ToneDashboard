@@ -135,6 +135,22 @@ button, .button, .phone-menu > button, .panel, .host-panel, .service-card, .metr
 .panel .panel { box-shadow: none; }
 .layout, .host-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-bottom: 20px; align-items: start; }
 .layout > .panel, .host-layout > .host-panel { margin-bottom: 0; }
+.home-agenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0 0 20px; }
+.home-agenda__card { min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+.home-agenda__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.home-agenda__heading h2 { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.35; }
+.home-agenda__heading > span { color: var(--muted); font-size: 10px; }
+.home-agenda__events { min-height: 50px; }
+.home-agenda__events > p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.agenda-event { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 12px; }
+.agenda-event time { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.agenda-event__title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.agenda-match { padding: 9px 0 2px; border-top: 1px solid var(--border); }
+.agenda-match__competition { display: flex; align-items: center; gap: 7px; min-height: 20px; color: var(--muted); font-size: 10px; }
+.agenda-match__competition img { width: 62px; max-height: 18px; object-fit: contain; }
+.agenda-match__teams { margin: 6px 0 3px; font-size: 13px; font-weight: 650; }
+.agenda-match__details { color: var(--muted); font-size: 11px; line-height: 1.45; }
+.agenda-match a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .services, .metrics, .stats-grid, .system-grid { display: grid; gap: 14px; margin-bottom: 20px; }
 .services { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .metrics, .system-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -338,6 +354,7 @@ td .button { min-height: 40px; margin: 2px 0; padding: 9px 12px; font-size: 12px
   .amule-search > label:first-child { grid-column: 1/-1; }
   .amule-search > button { grid-column: 1/-1; }
   .layout, .host-layout { grid-template-columns: minmax(0, 1fr); }
+  .home-agenda { grid-template-columns: minmax(0, 1fr); }
   .phone-home .phone-menu { grid-template-columns: 1fr; }
   .phone-home .phone-menu > button { border-right: 0; border-bottom: 1px solid var(--border); }
   .phone-home .phone-menu > button:last-child { border-bottom: 0; }
@@ -366,7 +383,7 @@ td .button { min-height: 40px; margin: 2px 0; padding: 9px 12px; font-size: 12px
   .phone-header { gap: 12px; margin-bottom: 24px; padding-bottom: 20px; }
   .phone-brand { font-size: 9px; }
   .phone-header h1 { max-width: 100%; margin-top: 6px; font-size: 26px; }
-  .phone-nav { inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; width: 100%; padding: 8px max(8px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid #d7dccd; border-right: 0; background: #eeefe6f5; backdrop-filter: blur(18px); overflow: visible; }
+  .phone-nav { inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 100%; padding: 8px max(8px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid #d7dccd; border-right: 0; background: #eeefe6f5; backdrop-filter: blur(18px); overflow: visible; }
   .phone-nav::before, .phone-nav::after { display: none; }
   .phone-nav button { flex-direction: column; justify-content: center; gap: 4px; min-height: 54px; padding: 6px 2px; border-radius: 11px; font-size: 10px; }
   .phone-nav svg { width: 22px; height: 22px; }
@@ -394,7 +411,7 @@ td .button { min-height: 40px; margin: 2px 0; padding: 9px 12px; font-size: 12px
   .section-title small { font-size: 11px; }
   .panel__head, .host-panel__head { padding: 16px; }
   .panel__body.pad { padding: 16px; }
-  .layout, .host-layout, .logs { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+  .layout, .host-layout, .logs, .home-agenda { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
   .metrics, .services, .stats-grid, .system-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
   .service-card, .metric-card, .system-card { padding: 15px 13px; }
   .service-card__name { margin-bottom: 10px; font-size: 11px; }

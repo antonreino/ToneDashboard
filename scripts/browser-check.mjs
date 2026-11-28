@@ -14,8 +14,20 @@ try{
   await mkdir('test-results/browser',{recursive:true});
   await page.goto('http://127.0.0.1:8877/');
   await page.getByText('Todo en orden',{exact:true}).waitFor();
+  await page.getByText('Cita de prueba',{exact:true}).waitFor();
+  assert.equal(await page.locator('#homeFootballEvents .agenda-match').count(),1,'El enfrentamiento común del Dépor y el Barça debe aparecer una sola vez');
+  await page.getByText('LaLiga EA Sports',{exact:true}).waitFor();
   for(const width of [390,768,1440,2560]){
     await page.setViewportSize({width,height:1000});
+    if(width===390){
+      const nav=await page.locator('.phone-nav').evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,buttons:[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>{const r=b.getBoundingClientRect();return{left:r.left,right:r.right,center:r.left+r.width/2,width:r.width}})}));
+      assert.equal(nav.buttons.length,4,'La navegación móvil debe repartir sus cuatro accesos sin columnas vacías');
+      assert.equal(nav.columns,4,'La barra debe tener cuatro columnas de grid');
+      const cellWidth=nav.buttons[0].width,centerStep=nav.buttons[1].center-nav.buttons[0].center;
+      assert(nav.buttons.every(b=>Math.abs(b.width-cellWidth)<1),'Los cuatro accesos móviles deben tener el mismo ancho');
+      assert(nav.buttons.every((b,i)=>i===0||Math.abs((b.center-nav.buttons[i-1].center)-centerStep)<1),'Los centros de la navegación móvil deben quedar equidistantes');
+      assert((await page.locator('#homeHosts .host-panel__title').first().textContent()).includes('Mac Studio'));
+    }
     for(const name of ['Inicio','Descargas','Chollos','Más']){
       await page.locator('.phone-nav').getByRole('button',{name,exact:true}).click();
       await page.getByRole('heading',{name,exact:true,level:1}).waitFor();

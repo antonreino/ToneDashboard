@@ -70,10 +70,34 @@ function formatHistoryDate(value){
   if(isNaN(d))return esc(String(value).replace("T"," ").replace("+00:00"," UTC"));
   return esc(d.toLocaleString("es-ES"));
 }
+function agendaDate(value,allDay=false){
+  const d=new Date(value);
+  if(Number.isNaN(d.valueOf()))return 'Fecha por confirmar';
+  return new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',weekday:'short',day:'numeric',month:'short',...(allDay?{}:{hour:'2-digit',minute:'2-digit'})}).format(d);
+}
+function agendaOfficialURL(value,hosts){
+  try{const u=new URL(value);return u.protocol==='https:'&&hosts.includes(u.hostname)?u.href:'';}catch{return '';}
+}
+function renderHomeAgenda(agenda={}){
+  const cal=document.getElementById('homeCalendarEvents'),football=document.getElementById('homeFootballEvents');
+  if(!cal||!football)return;
+  const calendar=agenda.calendar||{};
+  cal.innerHTML=calendar.events?.length?calendar.events.map(e=>`<div class="agenda-event"><time>${agendaDate(e.start,e.all_day)}</time><span class="agenda-event__title">${esc(e.title)}</span></div>`).join(''):`<p>${esc(calendar.message||'No hay eventos próximos.')}</p>`;
+  const schedule=agenda.football||{};
+  football.innerHTML=schedule.matches?.length?schedule.matches.map(m=>{
+    const logo=agendaOfficialURL(m.competition_logo,['assets.laliga.com']);
+    const source=agendaOfficialURL(m.fuente,['rcdeportivo.es','www.rcdeportivo.es','fcbarcelona.es','www.fcbarcelona.es']);
+    const competition=m.competition?`${logo?`<img src="${esc(logo)}" alt="">`:''}<span>${esc(m.competition)}</span>`:'<span>Competición por confirmar</span>';
+    const round=m.jornada?` · ${esc(m.jornada)}`:'';
+    const broadcaster=m.broadcaster?` · ${esc(m.broadcaster)}`:'';
+    return `<div class="agenda-match"><div class="agenda-match__competition">${competition}${round}</div><div class="agenda-match__teams">${esc(m.local)} — ${esc(m.visitante)}</div><div class="agenda-match__details">${esc(agendaDate(m.kickoff||`${m.fecha}T${m.hora}:00`))}${broadcaster}${source?` · <a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Fuente</a>`:''}</div></div>`;
+  }).join(''):`<p>${esc(schedule.message||'No hay próximos partidos confirmados.')}</p>`;
+}
 async function loadDashboard(){
   const section=document.querySelector('.view.active')?.id.replace('view-','')||'inicio';
   const d=await dashboardJSON('/api/dashboard?section='+encodeURIComponent(section));
   renderPhoneSummary(d);
+  renderHomeAgenda(d.agenda);
 
   document.getElementById('services').innerHTML=Object.entries(d.services).map(([k,v])=>{
     const tone=serviceTone(v.running,v.state);
@@ -405,7 +429,7 @@ document.getElementById('amuleResults').addEventListener('click',async e=>{
   const status=document.getElementById('amuleActionStatus');
   try{
     const d=await amulePost('/api/amule/download',{hash,search_id:amuleSearchId});
-    status.textContent=d.already_queued?'El archivo ya está en la cola de aMule.':'Descarga añadida a aMule en el Mac mini.';
+    status.textContent=d.already_queued?'El archivo ya está en la cola de aMule.':'Descarga añadida a aMule en el Mac Studio.';
     await loadAmule();
   }catch(err){amuleActionMessage(err.message);}
   finally{amulePending.delete(hash);button.disabled=false;}

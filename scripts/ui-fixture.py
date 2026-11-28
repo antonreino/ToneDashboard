@@ -11,6 +11,7 @@ from web_assets import dashboard_html
 sample=json.loads((ROOT/'server/tests/contract-fixtures/dashboard.json').read_text())
 sample['downloads']=[dict(sample['downloads'][0],id=1,name='Example download',status='active')]
 sample['history']=[]
+sample['agenda']={'calendar':{'configured':True,'events':[{'title':'Cita de prueba','start':'2026-11-29T11:00:00+01:00','all_day':False}]},'football':{'configured':True,'matches':[{'id':'dep-fcb-20261129','local':'RC Deportivo','visitante':'FC Barcelona','fecha':'2026-11-29','hora':'16:15','jornada':'Jornada 14','competition':'LaLiga EA Sports','competition_logo':'https://assets.laliga.com/assets/logos/LALIGA_RGB_h_color/LALIGA_RGB_h_color.png','broadcaster':'DAZN','fuente':'https://www.rcdeportivo.es/es/noticias/el-depor-recibe-al-fc-barcelona-en-abanca-riazor-el-domingo-29-de-noviembre-a-las-16-15'}]}}
 DEALS={'available':True,'products':[{'id':'ps5','family':'ps5','name':'PlayStation 5'}],'inactive_products':[],'active_offers':[{'family':'ps5','price':50000,'title':'Example offer','source':'Fixture','url':'https://example.test/offer','availability':'in_stock'}],'history':[],'events':[],'log':''}
 REVIEW={'id':1,'name':'Example movie.mkv','reason':'Clasificación pendiente','status':'pending','decision':None}
 DIAGNOSTIC={'version':'fixture','checked_at':'2026-10-17T00:00:00Z','services':sample['services'],'amule':{'available':True,'kad_nodes':100,'downloads':1},'emby_system':{'available':False},'emby_storage':{'available':False},'backups':{'ok':True,'checked_at':'2026-10-17T00:00:00Z'}}

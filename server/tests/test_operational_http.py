@@ -76,6 +76,26 @@ class OperationalHTTPTests(unittest.TestCase):
             # A GET never accepts a shell command or a task action.
             self.assertEqual(self.request('POST', '/api/scheduled-tasks', b'{"action":"run"}')[0], 404)
 
+    def test_home_agenda_is_authenticated_and_included_in_dashboard(self):
+        import home_agenda
+        agenda={'calendar':{'configured':False,'events':[],'message':'Sin feed'},'football':{'configured':True,'matches':[]}}
+        self.viewer.snapshots.values.pop('home_agenda',None)
+        with patch.object(home_agenda,'snapshot',return_value=agenda) as snapshot, \
+             patch.object(self.viewer.snapshots,'get',side_effect=lambda key,ttl,fn: fn()), \
+             patch.object(self.viewer,'download_page',return_value={'active':[],'history':[]}), \
+             patch.object(self.viewer,'dashboard_summary',return_value={'history_24h':{'count':0,'success':0,'errors':0,'downloaded_bytes':0,'moved_bytes':0}}), \
+             patch.object(self.viewer,'recent_history',return_value=[]), \
+             patch.object(self.viewer,'disk_info',return_value={'total':0,'free':0}), \
+             patch.object(self.viewer,'emby_storage_snapshot',return_value={}), \
+             patch.object(self.viewer,'emby_system_snapshot',return_value={}), \
+             patch.object(self.viewer,'service_state',return_value={'running':True}):
+            self.assertEqual(self.request('GET','/api/dashboard?section=home',Authorization='')[0],401)
+            status,headers,body=self.request('GET','/api/dashboard?section=home')
+        self.assertEqual(status,200)
+        self.assertEqual(headers['Cache-Control'],'no-store')
+        self.assertEqual(json.loads(body)['agenda'],agenda)
+        snapshot.assert_called_once()
+
     def test_manual_tasks_need_auth_origin_valid_body_and_allowlist(self):
         with patch('task_runner.start',return_value=({'ok':True,'state':'running'},202)) as start:
             path='/api/scheduled-tasks/run'

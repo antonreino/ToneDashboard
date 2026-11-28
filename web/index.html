@@ -38,6 +38,10 @@
       <button data-phone-go="historial"><span class="phone-menu-icon">↺</span><span><b>Actividad reciente</b><small id="phoneLatest">Consulta tu historial</small></span><span aria-hidden="true">›</span></button>
     </div>
   </section>
+  <section class="home-agenda" id="homeAgenda" aria-label="Calendario y próximos partidos">
+    <article class="home-agenda__card" id="homeCalendarCard"><div class="home-agenda__heading"><h2>Calendario Antón</h2><span>Nextcloud · 14 días</span></div><div id="homeCalendarEvents" class="home-agenda__events"><p class="muted">Cargando calendario…</p></div></article>
+    <article class="home-agenda__card" id="homeFootballCard"><div class="home-agenda__heading"><h2>Dépor y Barça</h2><span>Próximo partido</span></div><div id="homeFootballEvents" class="home-agenda__events"><p class="muted">Cargando partidos…</p></div></article>
+  </section>
   <section class="services" id="services"></section>
 
   <section class="metrics" id="homeMetrics">
@@ -72,7 +76,7 @@
     <section class="host-panel">
       <div class="host-panel__head">
         <div>
-          <div class="host-panel__title">🖥️ Mac mini</div>
+          <div class="host-panel__title">🖥️ Mac Studio</div>
           <div class="host-panel__sub">Sistema local · Apple Silicon</div>
         </div>
       </div>
@@ -215,7 +219,7 @@
       <section class="more-section"><h2>Automatización y sistema</h2><div class="phone-menu"><button data-phone-go="tonetti"><span class="phone-menu-icon">✦</span><span><b>Tonetti</b><small>Tu IA local y el contexto de tu infraestructura</small></span><span>›</span></button>
       <button data-phone-go="pokemon"><span class="phone-menu-icon">◉</span><span><b>Adivina el Pokémon</b><small>Un juego rápido de la primera generación</small></span><span>›</span></button>
       <button data-phone-go="tareas"><span class="phone-menu-icon">◷</span><span><b>Tareas programadas</b><small>Horarios, resultados y registros de cada tarea</small></span><span>›</span></button>
-      <button data-phone-go="equipos"><span class="phone-menu-icon">▣</span><span><b>Equipos y servicios</b><small>Mac mini y servidor Emby</small></span><span>›</span></button>
+      <button data-phone-go="equipos"><span class="phone-menu-icon">▣</span><span><b>Equipos y servicios</b><small>Mac Studio y servidor Emby</small></span><span>›</span></button>
       <button data-phone-go="estadisticas"><span class="phone-menu-icon">▥</span><span><b>Estadísticas</b><small>Transferencias y bibliotecas</small></span><span>›</span></button>
       <button data-phone-go="diagnostico"><span class="phone-menu-icon">♡</span><span><b>Diagnóstico</b><small>Conexiones y copias verificadas</small></span><span>›</span></button>
       <button data-phone-go="logs"><span class="phone-menu-icon">≡</span><span><b>Logs</b><small>Diagnóstico de los servicios</small></span><span>›</span></button>
@@ -264,7 +268,7 @@
   <div id="view-amule" class="view">
     <div class="phone-segment shared-ui"><button data-phone-go="descargas">Descargas</button><button class="selected" data-phone-go="amule">Buscar en aMule</button></div>
     <section class="panel" id="amuleSearchPanel">
-      <div class="panel__head"><h2 class="section-title">aMule <small>Buscar y descargar en el Mac mini</small></h2></div>
+      <div class="panel__head"><h2 class="section-title">aMule <small>Buscar y descargar en el Mac Studio</small></h2></div>
       <form id="amuleSearchForm" class="amule-search">
         <label>Buscar<input id="amuleQuery" type="search" minlength="2" maxlength="160" placeholder="Título o nombre del archivo…" required></label>
         <details class="amule-filters phone-fold" data-phone-fold open><summary>Filtros <span>Red y tipo de archivo</span></summary><div class="amule-filter-fields">
@@ -282,7 +286,7 @@
       </div>
     </section>
     <section class="panel" id="amuleQueuePanel">
-      <div class="panel__head"><h2 class="section-title">Descargas de aMule <small>Cola del Mac mini</small></h2></div>
+      <div class="panel__head"><h2 class="section-title">Descargas de aMule <small>Cola del Mac Studio</small></h2></div>
       <div class="panel__body" id="amuleDownloads"><div class="empty">Sin datos todavía.</div></div>
     </section>
   </div>

@@ -1,6 +1,7 @@
 paramiko==5.0.0
 python-dotenv==1.2.4
 requests==2.34.2
+icalendar==7.3.2
 
 Pillow==13.0.0
 pypdf==6.21.4
