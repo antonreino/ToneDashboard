@@ -10,6 +10,7 @@ from ps5bot.models import Offer
 from ps5bot.store import Store
 from ps5bot.app import collect
 EAN='0711719021247'
+UPC='195950854336'
 SOURCE=dict(name='Tienda · EAN '+EAN,parser='pccomponentes',family='ean',kind='retailer',product_ean=EAN)
 def page(data):return '<script type="application/ld+json">'+json.dumps(data)+'</script>'
 def product(ean=EAN,price='149.95',url='https://www.pccomponentes.com/producto'):
@@ -18,9 +19,9 @@ class ProductTests(unittest.TestCase):
  def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'prices.sqlite3'
  def tearDown(self):self.tmp.cleanup()
  def test_valid_eans_leading_zero(self):
-  self.assertEqual(validate_ean(' '+EAN+' '),EAN);self.assertEqual(validate_ean('96385074'),'96385074')
+  self.assertEqual(validate_ean(' '+EAN+' '),EAN);self.assertEqual(validate_ean('96385074'),'96385074');self.assertEqual(validate_ean(UPC),UPC)
  def test_invalid_values(self):
-  for value in [None,711719021247,'',EAN[:-1]+'8','１２３４５６７８','../'+EAN,'123456789012','12345678901234']:
+  for value in [None,711719021247,'',EAN[:-1]+'8','１２３４５６７８','../'+EAN,'123456789018','12345678901234']:
    with self.subTest(value=value),self.assertRaises(ValueError):validate_ean(value)
  def test_idempotent_persistent(self):
   a=add_product(self.path,EAN);self.assertEqual(add_product(self.path,EAN),a);self.assertEqual(list_products(self.path),[a])
@@ -36,8 +37,17 @@ class ProductTests(unittest.TestCase):
  def test_disabled_sources_respected(self):
   cfg=[dict(name=p,parser=p,family='ps5',kind='retailer',enabled=p!='amazon') for p in ['amazon','pccomponentes']]
   sources=product_sources([{'ean':EAN}],cfg);self.assertEqual(len(sources),1);self.assertEqual(sources[0]['family'],'ean');self.assertIn(EAN,sources[0]['urls'][0])
+ def test_upc_product_url_adds_only_exact_configured_retailer(self):
+  url='https://rossellimac.es/products/13-inch-macbook-neo-mhfj4y-a'
+  sources=product_sources([{'ean':UPC}],[],{UPC:{'rossellimac':url}})
+  self.assertEqual(len(sources),1);self.assertEqual(sources[0]['parser'],'rossellimac');self.assertEqual(sources[0]['urls'],[url]);self.assertEqual(sources[0]['product_ean'],UPC)
  def test_exact_ean(self):
   offers=parse_page(page(product()),'https://www.pccomponentes.com/x',SOURCE);self.assertEqual(len(offers),1);self.assertEqual(offers[0].price,14995);self.assertEqual(offers[0].model,'ean:'+EAN)
+ def test_exact_upc_on_rossellimac_schema(self):
+  value={'@type':'Product','name':'Apple MacBook Neo 512 GB Rosa nube','gtin12':UPC,'offers':{'@type':'Offer','price':'899.00','priceCurrency':'EUR','availability':'https://schema.org/InStock'}}
+  source=dict(name='Rossellimac · EAN '+UPC,parser='rossellimac',family='ean',kind='retailer',product_ean=UPC)
+  offers=parse_page(page(value),'https://rossellimac.es/products/13-inch-macbook-neo-mhfj4y-a',source)
+  self.assertEqual(len(offers),1);self.assertEqual(offers[0].price,89900);self.assertEqual(offers[0].model,'ean:'+UPC)
  def test_search_query_not_identity(self):
   p=product();p.pop('gtin13');self.assertEqual(parse_page(page(p),'https://www.pccomponentes.com/search/?query='+EAN,SOURCE),[])
  def test_no_cross_product_ean(self):

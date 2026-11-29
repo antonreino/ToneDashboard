@@ -13,8 +13,8 @@ BUILTINS = {
 
 
 def validate_ean(value):
-    if not isinstance(value, str) or not re.fullmatch(r'(?:[0-9]{8}|[0-9]{13})', value.strip()):
-        raise ValueError('Introduce un EAN de 8 o 13 cifras.')
+    if not isinstance(value, str) or not re.fullmatch(r'(?:[0-9]{8}|[0-9]{12}|[0-9]{13})', value.strip()):
+        raise ValueError('Introduce un EAN-8, UPC-A de 12 cifras o EAN-13.')
     value = value.strip()
     if not int(value):
         raise ValueError('El EAN no puede ser cero.')
@@ -62,7 +62,7 @@ def add_product(path, value):
         return dict(conn.execute('SELECT * FROM tracked_products WHERE ean=?', (ean,)).fetchone())
 
 
-def product_sources(products, configured):
+def product_sources(products, configured, product_urls=None):
     # Respetar las fuentes desactivadas: un EAN no reactiva CAPTCHA/403.
     templates = {s['parser']: s for s in configured if s.get('family', 'ps5') == 'ps5'}
     urls = {
@@ -72,6 +72,7 @@ def product_sources(products, configured):
         'pccomponentes': 'https://www.pccomponentes.com/search/?query={ean}',
         'mediamarkt': 'https://www.mediamarkt.es/es/search.html?query={ean}',
     }
+    product_urls = product_urls or {}
     result = []
     for product in products:
         ean = validate_ean(product['ean'])
@@ -81,6 +82,19 @@ def product_sources(products, configured):
                 continue
             source = dict(template, name=f'{template["name"]} · EAN {ean}', family='ean',
                           product_ean=ean, product_generation=product.get('created'), urls=[url.format(ean=ean)], initial_delay_seconds=0,
+                          interval_seconds=max(900, template.get('interval_seconds', 900)))
+            result.append(source)
+        for parser, url in product_urls.get(ean, {}).items():
+            template = templates.get(parser)
+            if template is None and parser == 'rossellimac':
+                template = {'name': 'Rossellimac', 'parser': parser, 'kind': 'retailer',
+                            'family': 'ps5', 'enabled': True, 'interval_seconds': 900,
+                            'domain_min_gap_seconds': 120}
+            if not template or not template.get('enabled', True):
+                continue
+            source = dict(template, name=f'{template["name"]} · EAN {ean}', family='ean',
+                          product_ean=ean, product_generation=product.get('created'), urls=[url],
+                          product_direct_url=True, initial_delay_seconds=0,
                           interval_seconds=max(900, template.get('interval_seconds', 900)))
             result.append(source)
     return result

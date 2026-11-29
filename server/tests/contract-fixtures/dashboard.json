@@ -149,31 +149,8 @@
     "used": 0,
     "free": 0
   },
-  "emby_disk": {
-    "available": true,
-    "path": "sample",
-    "total": 0,
-    "used": 0,
-    "free": 0,
-    "used_percent": 0,
-    "updated_at": "sample",
-    "stale": false,
-    "stored_at": "sample"
-  },
-  "emby_system": {
-    "available": true,
-    "cpu_percent": 0,
-    "ram_total": 0,
-    "ram_used": 0,
-    "ram_available": 0,
-    "ram_percent": 0,
-    "load_1": 0,
-    "load_5": 0,
-    "load_15": 0,
-    "updated_at": "sample",
-    "stale": false,
-    "stored_at": "sample"
-  },
+
+
   "system": {
     "cpu_percent": 0,
     "gpu_percent": 0,

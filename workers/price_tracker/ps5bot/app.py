@@ -21,7 +21,7 @@ LOG = logging.getLogger('ps5bot')
 DOMAINS = {
     'amazon': 'amazon.es', 'fnac': 'fnac.es', 'mediamarkt': 'mediamarkt.es',
     'pccomponentes': 'pccomponentes.com', 'idealo': 'idealo.es', 'chollometro': 'chollometro.com',
-    'game': 'game.es', 'carrefour': 'carrefour.es',
+    'game': 'game.es', 'carrefour': 'carrefour.es', 'rossellimac': 'rossellimac.es',
 }
 
 
@@ -135,6 +135,18 @@ def load_config(path):
             p = urlsplit(url)
             if p.scheme != 'https' or not p.hostname or not (p.hostname == domain or p.hostname.endswith('.'+domain)):
                 raise ValueError(f'URL no válida para {s["name"]}')
+    from .products import validate_ean
+    for ean, sources in cfg.get('product_urls', {}).items():
+        validate_ean(ean)
+        if not isinstance(sources, dict):
+            raise ValueError('product_urls debe asociar cada EAN con un mapa de tiendas')
+        for parser, url in sources.items():
+            if parser not in DOMAINS or not isinstance(url, str):
+                raise ValueError('Tienda de product_urls desconocida')
+            p = urlsplit(url)
+            domain = DOMAINS[parser]
+            if p.scheme != 'https' or not p.hostname or not (p.hostname == domain or p.hostname.endswith('.'+domain)):
+                raise ValueError(f'URL no válida para el producto {ean}')
     return cfg
 
 
@@ -164,7 +176,7 @@ def collect(source, cfg, diagnostics=None):
                 cfg.get('include_used', False),
                 report,
             )
-            if source.get('product_ean') and source['parser'] != 'chollometro':
+            if source.get('product_ean') and source['parser'] != 'chollometro' and not source.get('product_direct_url'):
                 detail_urls = discover_product_urls(html, url, source)
                 detail_successes = 0
                 for detail_url in detail_urls:
@@ -315,7 +327,8 @@ def run(cfg, store, stop):
         refreshed = 0.0
         while not stop.is_set():
             if time.monotonic() - refreshed >= 15:
-                sources = configured_sources(ROOT / "data/prices.sqlite3", cfg["sources"]) + product_sources(list_products(ROOT / "data/prices.sqlite3"), cfg["sources"])
+                products = list_products(ROOT / "data/prices.sqlite3")
+                sources = configured_sources(ROOT / "data/prices.sqlite3", cfg["sources"]) + product_sources(products, cfg["sources"], cfg.get("product_urls", {}))
                 active_names = {s['name'] for s in sources}
                 for obsolete in (set(jobs) | set(due) | set(failures)) - active_names:
                     obsolete_job = jobs.pop(obsolete, None)

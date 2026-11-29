@@ -22,8 +22,7 @@ from dotenv import load_dotenv
 import task_store
 
 from state_db import (
-    set_runtime_state, utc_now, add_history, init_db, mark_emby_storage_error, mark_emby_system_error,
-    save_emby_storage, save_emby_system,
+    set_runtime_state, utc_now, add_history, init_db,
 )
 
 try:
@@ -41,8 +40,6 @@ load_dotenv(PROJECT_ROOT / ".env")
 INBOX_DIR = Path(os.environ.get("INBOX_DIR", str(Path.home() / "Documents" / "Torrent"))).expanduser()
 STABLE_SECONDS = 180
 SCAN_INTERVAL_SECONDS = 30
-EMBY_STORAGE_REFRESH_SECONDS = int(os.environ.get("EMBY_STORAGE_REFRESH_SECONDS", "300"))
-EMBY_SYSTEM_REFRESH_SECONDS = int(os.environ.get("EMBY_SYSTEM_REFRESH_SECONDS", "60"))
 LOG_FILE = Path.home() / ".local" / "share" / "emby_organizer" / "organizer.log"
 STATE_DIR = Path.home() / ".local" / "share" / "emby_organizer"
 QUARANTINE_LOCAL_DIR = INBOX_DIR / "NoClasificado"
@@ -292,123 +289,7 @@ class SftpUploader:
                     raise
                 logging.warning("Conexión SSH/SFTP interrumpida (%s). Reconectando una vez...", error_summary(exc))
 
-    def storage_info(self, category: str = "movies") -> dict:
-        return self._with_reconnect(category, lambda sftp: self._storage_info_once(sftp, self.targets[category]))
 
-    def _storage_info_once(self, sftp, target) -> dict:
-        """Devuelve espacio total/usado/disponible del filesystem remoto por SFTP."""
-        try:
-            stat = sftp.statvfs(target.path)
-            block_size = int(stat.f_frsize or stat.f_bsize or 4096)
-            total = int(stat.f_blocks) * block_size
-            free_all = int(stat.f_bfree) * block_size
-            free_available = int(stat.f_bavail) * block_size
-            used = max(0, total - free_all)
-            return {
-                "path": target.path,
-                "total": total,
-                "used": used,
-                "free": free_available,
-            }
-        except Exception:
-            if self._transport is None:
-                raise
-            channel = self._transport.open_session(timeout=8)
-            try:
-                command_path = target.path.replace("'", "'\"'\"'")
-                channel.settimeout(10)
-                channel.exec_command(f"df -Pk '{command_path}'")
-                stdout = channel.makefile("r", -1).read()
-                stderr = channel.makefile_stderr("r", -1).read()
-                status = channel.recv_exit_status()
-                if status != 0:
-                    raise OrganizerError(stderr.strip() or f"df terminó con código {status}")
-
-                if isinstance(stdout, bytes):
-                    stdout = stdout.decode("utf-8", errors="replace")
-                lines = [line for line in stdout.splitlines() if line.strip()]
-                if len(lines) < 2:
-                    raise OrganizerError("Respuesta de df incompleta")
-
-                parts = lines[-1].split()
-                if len(parts) < 6:
-                    raise OrganizerError("Formato de df no reconocido")
-
-                return {
-                    "path": target.path,
-                    "total": int(parts[1]) * 1024,
-                    "used": int(parts[2]) * 1024,
-                    "free": int(parts[3]) * 1024,
-                }
-            finally:
-                channel.close()
-
-    def system_info(self, category: str = "movies") -> dict:
-        return self._with_reconnect(category, lambda _: self._system_info_once())
-
-    def _system_info_once(self) -> dict:
-        """Obtiene CPU, RAM y carga del host Linux remoto usando la conexión SSH ya abierta."""
-        if self._transport is None:
-            raise OrganizerError("No hay transporte SSH disponible")
-
-        channel = self._transport.open_session(timeout=8)
-        try:
-            channel.settimeout(10)
-            channel.exec_command("cat /proc/stat | head -1; sleep 0.25; cat /proc/stat | head -1; cat /proc/meminfo; cat /proc/loadavg")
-            stdout = channel.makefile("r", -1).read()
-            stderr = channel.makefile_stderr("r", -1).read()
-            status = channel.recv_exit_status()
-            if status != 0:
-                raise OrganizerError(stderr.strip() or f"lectura de métricas terminó con código {status}")
-            if isinstance(stdout, bytes):
-                stdout = stdout.decode("utf-8", errors="replace")
-
-            lines = [line.strip() for line in stdout.splitlines() if line.strip()]
-            cpu_lines = [line for line in lines if line.startswith("cpu ")]
-            if len(cpu_lines) < 2:
-                raise OrganizerError("No se pudieron leer dos muestras de /proc/stat")
-
-            def cpu_values(line: str):
-                values = [int(v) for v in line.split()[1:]]
-                total = sum(values)
-                idle = (values[3] if len(values) > 3 else 0) + (values[4] if len(values) > 4 else 0)
-                return total, idle
-
-            total1, idle1 = cpu_values(cpu_lines[0])
-            total2, idle2 = cpu_values(cpu_lines[1])
-            delta_total = max(1, total2 - total1)
-            delta_idle = max(0, idle2 - idle1)
-            cpu_percent = max(0.0, min(100.0, (delta_total - delta_idle) * 100.0 / delta_total))
-
-            mem = {}
-            for line in lines:
-                if ":" not in line:
-                    continue
-                key, value = line.split(":", 1)
-                match = re.search(r"(\d+)", value)
-                if match:
-                    mem[key] = int(match.group(1)) * 1024
-            ram_total = int(mem.get("MemTotal", 0))
-            ram_available = int(mem.get("MemAvailable", mem.get("MemFree", 0)))
-            ram_used = max(0, ram_total - ram_available)
-            if not ram_total:
-                raise OrganizerError("No se pudo leer MemTotal de /proc/meminfo")
-
-            load_line = next((line for line in reversed(lines) if re.match(r"^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s", line)), "")
-            if not load_line:
-                raise OrganizerError("No se pudo leer /proc/loadavg")
-            loads = [float(x) for x in load_line.split()[:3]]
-            return {
-                "cpu_percent": cpu_percent,
-                "ram_total": ram_total,
-                "ram_used": ram_used,
-                "ram_available": ram_available,
-                "load_1": loads[0],
-                "load_5": loads[1],
-                "load_15": loads[2],
-            }
-        finally:
-            channel.close()
 
     def ensure_remote_dir(self, category: str, remote_dir: str):
         def op(sftp):
@@ -489,8 +370,6 @@ class MediaOrganizer:
     def __init__(self, dry_run: bool = False):
         self.dry_run = dry_run
         self.uploader = SftpUploader(LIBRARIES)
-        self._last_storage_refresh = 0.0
-        self._last_system_refresh = 0.0
         self._ensure_dirs()
 
     def _ensure_dirs(self):
@@ -498,56 +377,6 @@ class MediaOrganizer:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         QUARANTINE_LOCAL_DIR.mkdir(parents=True, exist_ok=True)
         init_db()
-
-    def refresh_emby_storage(self, force: bool = False):
-        now = time.monotonic()
-        if (
-            not force
-            and self._last_storage_refresh
-            and now - self._last_storage_refresh < EMBY_STORAGE_REFRESH_SECONDS
-        ):
-            return
-
-        self._last_storage_refresh = now
-        try:
-            info = self.uploader.storage_info("movies")
-            save_emby_storage(
-                path=info["path"],
-                total=info["total"],
-                used=info["used"],
-                free=info["free"],
-            )
-            logging.info(
-                "Espacio Emby actualizado: %.1f GB libres de %.1f TB",
-                info["free"] / 1_000_000_000,
-                info["total"] / 1_000_000_000_000,
-            )
-        except Exception as exc:
-            safe_error = error_summary(exc)
-            mark_emby_storage_error(safe_error)
-            logging.warning("No se pudo actualizar el espacio de Emby: %s", safe_error)
-
-    def refresh_emby_system(self, force: bool = False):
-        now = time.monotonic()
-        if (
-            not force
-            and self._last_system_refresh
-            and now - self._last_system_refresh < EMBY_SYSTEM_REFRESH_SECONDS
-        ):
-            return
-        self._last_system_refresh = now
-        try:
-            info = self.uploader.system_info("movies")
-            save_emby_system(**info)
-            logging.info(
-                "Servidor Emby: CPU %.1f%% · RAM %.1f%%",
-                info["cpu_percent"],
-                (info["ram_used"] * 100 / info["ram_total"]) if info["ram_total"] else 0,
-            )
-        except Exception as exc:
-            safe_error = error_summary(exc)
-            mark_emby_system_error(safe_error)
-            logging.warning("No se pudieron actualizar CPU/RAM de Emby: %s", safe_error)
 
     def shutdown(self):
         self.uploader.close()
@@ -1328,8 +1157,6 @@ class MediaOrganizer:
         logging.info("Modo daemon iniciado. Escaneando %s cada %s segundos.", INBOX_DIR, SCAN_INTERVAL_SECONDS)
         while True:
             try:
-                self.refresh_emby_storage()
-                self.refresh_emby_system()
                 self.scan_once()
                 set_runtime_state("organizer_heartbeat",{"ok":True,"checked_at":utc_now()})
             except Exception as exc:
@@ -1380,8 +1207,6 @@ def main():
 
     try:
         if args.scan_once:
-            organizer.refresh_emby_storage(force=True)
-            organizer.refresh_emby_system(force=True)
             organizer.scan_once()
             # A one-shot run must also observe a full quiet period.
             time.sleep(STABLE_SECONDS)

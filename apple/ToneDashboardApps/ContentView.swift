@@ -16,17 +16,20 @@ struct ContentView: View {
             if let error = session.lastError {
                 Text(error).font(.callout).foregroundStyle(.red).padding(8).textSelection(.enabled)
             }
-            if session.configured, let url = session.baseURL {
+            if session.isLoadingCredentials {
+                ProgressView("Cargando el acceso guardado…")
+                    .frame(maxWidth:.infinity,maxHeight:.infinity)
+            } else if session.configured, let url = session.baseURL {
                 DashboardWebView(session: session, baseURL: url).id(session.connectionID)
             } else {
-                ContentUnavailableView("Tone Dashboard", systemImage: "server.rack", description: Text("Configura tu servidor para abrir la misma interfaz que utilizas en la web."))
+                ContentUnavailableView("No se pudo abrir la sesión guardada", systemImage: "server.rack", description: Text("Comprueba el acceso en Ajustes para abrir la interfaz del Dashboard."))
             }
         }
         .background(Color(red: 245/255, green: 242/255, blue: 233/255).ignoresSafeArea())
         .preferredColorScheme(.light)
         .tint(Color(red: 49/255, green: 95/255, blue: 75/255))
         .toolbar {
-            Button("Actualizar", systemImage:"arrow.clockwise") { session.lastError = nil; session.reload += 1 }.disabled(!session.configured)
+            Button("Actualizar", systemImage:"arrow.clockwise") { session.lastError = nil; session.reload += 1 }.disabled(!session.configured || session.isLoadingCredentials)
             Button("Ajustes", systemImage:"gearshape") { settings = true }
         }
         .sheet(isPresented:$settings) { ConnectionSettings().environmentObject(session) }
@@ -60,10 +63,13 @@ struct ConnectionSettings: View {
             HStack {
                 Button("Cancelar") { secret = ""; dismiss() }
                 Button("Guardar") {
-                    guard session.save(base:base,user:user,secret:secret) else { return }
-                    secret = ""
-                    dismiss()
-                }.buttonStyle(.borderedProminent)
+                    Task {
+                        guard await session.save(base:base,user:user,secret:secret) else { return }
+                        secret = ""
+                        dismiss()
+                    }
+                }.buttonStyle(.borderedProminent).disabled(session.isSavingCredentials)
+                if session.isSavingCredentials { ProgressView().controlSize(.small) }
             }
         }.padding().frame(minWidth:300,minHeight:300)
         .onAppear { base = session.baseURLString; user = session.username; secret = session.password }

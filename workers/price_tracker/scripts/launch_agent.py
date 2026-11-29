@@ -25,9 +25,15 @@ def main():
             'RunAtLoad': True,
             'KeepAlive': True,
             'ThrottleInterval': 30,
-            'StandardOutPath': '/dev/null',
-            'StandardErrorPath': '/dev/null',
-            'EnvironmentVariables': {'PYTHONUNBUFFERED': '1'},
+            # Keep launchd startup failures visible instead of silently retrying
+            # forever (for example, Telegram credential or provider errors).
+            'StandardOutPath': str(Path.home() / 'Library' / 'Logs' / 'price-tracker.launchd.out.log'),
+            'StandardErrorPath': str(Path.home() / 'Library' / 'Logs' / 'price-tracker.launchd.err.log'),
+            'EnvironmentVariables': {
+                'HOME': str(Path.home()),
+                'PATH': '/usr/bin:/bin:/usr/sbin:/sbin',
+                'PYTHONUNBUFFERED': '1',
+            },
         }
         subprocess.run(['launchctl', 'bootout', target+'/'+LABEL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with PLIST.open('wb') as f:

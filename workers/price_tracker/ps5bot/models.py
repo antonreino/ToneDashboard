@@ -68,6 +68,7 @@ def canonical(url):
         "fnac.es",
         "idealo.es",
         "chollometro.com",
+        "rossellimac.es",
     )
     scheme = "https" if any(host == d or host.endswith("." + d) for d in secure_hosts) else p.scheme
 

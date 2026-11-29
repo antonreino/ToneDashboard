@@ -49,9 +49,8 @@ def parse_page(html, page_url, source, overrides=None, include_used=False, diagn
     # Solo validamos códigos publicados explícitamente como EAN/GTIN.
     labeled_eans = set()
     for pattern in (
-        r'(?i)\bEAN\b\s*[:#-]?\s*(\d{13})',
-        r'(?i)["\']gtin13["\']\s*:\s*["\']?(\d{13})',
-        r'(?i)["\']gtin["\']\s*:\s*["\']?(\d{13})',
+        r'(?i)\bEAN\b\s*[:#-]?\s*(\d{8,14})',
+        r'(?i)["\']gtin(?:8|12|13|14)?["\']\s*:\s*["\']?(\d{8,14})',
     ):
         labeled_eans.update(re.findall(pattern, html))
     if expected_eans and labeled_eans and not labeled_eans.intersection(expected_eans):
@@ -137,7 +136,11 @@ def parse_page(html, page_url, source, overrides=None, include_used=False, diagn
                     offer.get("lowPrice") if aggregate else offer.get("price"),
                     seller=seller, stock=availability(offer.get("availability", "")), shipping=shipping,
                     condition=offer.get("itemCondition", product.get("itemCondition", "unknown")),
-                    identity=" ".join(str(product.get(k, "")) for k in ("gtin", "gtin8", "gtin12", "gtin13", "gtin14")))
+                    identity=" ".join(
+                        str(node.get(k, ""))
+                        for node in (product, offer)
+                        for k in ("gtin", "gtin8", "gtin12", "gtin13", "gtin14")
+                    ))
 
     if product_ean:
         for card in soup.select('[data-component-type="s-search-result"], article.thread, article[id^="thread_"], [class*="resultList__item_"]'):

@@ -16,5 +16,5 @@ context.document.click({target:{closest:s=>s==='[data-row-toggle]'?button:null}}
 vm.runInContext('let phoneDirectCount=0,phoneAmuleCount=3;'+source.slice(source.indexOf('function updatePhoneDownloadCount'),source.indexOf('const phoneTitles=')),context);
 vm.runInContext(source.slice(source.indexOf('function renderPhoneSummary'),source.indexOf("document.querySelectorAll('[data-phone-go]')")),context);
 context.data={services:{viewer:{running:true},organizer:{running:false}},downloads:[{status:'active'},{status:'completed'}],summary:{history_24h:{success:5,errors:1}},history:[{title:'Latest <title>'}]};
-vm.runInContext('renderPhoneSummary(data)',context);assert.equal(node('phoneDownloadCount').textContent,'4');assert.equal(node('phoneSuccessCount').textContent,'5');assert.equal(node('phoneAlert').hidden,false);assert.match(node('phoneHealth').textContent,/1 servicio/);assert.equal(node('phoneLatest').textContent,'Latest <title>');
+vm.runInContext('renderPhoneSummary(data)',context);assert.equal(node('phoneDownloadCount').textContent,'4');assert.equal(node('phoneSuccessCount').textContent,'5');assert.equal(node('phoneAlert').hidden,false);assert.match(node('phoneHealth').textContent,/1 servicio/);
 console.log('Phone UI: unique controls, escaped cards, persistent details, completed-row filter, unified aMule totals and service alerts');

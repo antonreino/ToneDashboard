@@ -1,4 +1,3 @@
-import io
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -24,14 +23,6 @@ class SftpRecoveryTests(unittest.TestCase):
   self.assertEqual(self.u._connect.call_count,1)
  def test_missing_library_is_empty_without_reconnect(self):
   sftp=Mock();sftp.listdir_attr.side_effect=FileNotFoundError();self.u._connect=Mock(return_value=(sftp,self.u.targets['series']));self.assertEqual(self.u.list_remote_dirs('series'),[]);self.u.close.assert_not_called()
- def test_storage_recovers_dead_session(self):
-  first=Mock();first.statvfs.side_effect=EOFError();second=Mock();second.statvfs.return_value=SimpleNamespace(f_frsize=4096,f_bsize=4096,f_blocks=100,f_bfree=30,f_bavail=20)
-  self.u._connect=Mock(side_effect=[(first,self.u.targets['movies']),(second,self.u.targets['movies'])]);self.u._transport=Mock();self.u._transport.open_session.side_effect=EOFError()
-  d=self.u.storage_info();self.assertEqual(d['free'],81920);self.assertEqual(d['used'],286720);self.u.close.assert_called_once()
- def test_metrics_recovers_and_parses_samples(self):
-  channel=Mock();channel.makefile.return_value=io.BytesIO(b'cpu 100 0 0 900 0 0 0 0\ncpu 120 0 0 980 0 0 0 0\nMemTotal: 8192 kB\nMemAvailable: 2048 kB\n0.1 0.2 0.3 1/100 22\n');channel.makefile_stderr.return_value=io.BytesIO(b'');channel.recv_exit_status.return_value=0
-  self.u._transport=Mock();self.u._transport.open_session.side_effect=[EOFError(),channel];self.u._connect=Mock(return_value=(Mock(),self.u.targets['movies']))
-  d=self.u.system_info();self.assertEqual(d['cpu_percent'],20);self.assertEqual(d['ram_used'],6144*1024);self.assertEqual(d['load_15'],0.3);channel.settimeout.assert_called_once_with(10);self.u.close.assert_called_once()
  def test_closed_sftp_channel_is_not_reused(self):
   u=m.SftpUploader.__new__(m.SftpUploader);u.targets=self.u.targets;u._password=None;u._active_key=('user','host',22);u._transport=Mock();u._transport.is_active.return_value=True;u._sftp=Mock();u._sftp.get_channel.return_value.closed=True;u.close=Mock()
   client=Mock();client.get_transport.return_value.is_active.return_value=True

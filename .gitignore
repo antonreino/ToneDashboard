@@ -58,6 +58,7 @@ __MACOSX/
 # Browser QA artifacts and dependencies
 node_modules/
 test-results/
+apple/local-build/
 
 # Optional symlink to bundled browser-test dependencies
 /node_modules

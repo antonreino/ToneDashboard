@@ -44,7 +44,7 @@ Tras actualizar este script en el clon, hay que copiarlo al servidor como `/usr/
 
 ### Seguimiento de productos por EAN
 
-En **Chollos**, el formulario EAN permite añadir productos de 8 o 13 cifras con control válido. Cada producto dispone de una tarjeta y ofertas ordenadas por precio ascendente, igual que PS5 y Switch. Se muestra el precio del artículo; gastos de envío aparte. El registro se comparte con el worker `workers/price_tracker` mediante su SQLite, conservando historial y destinatarios. El worker forma parte del mismo repositorio e incorpora las altas sin reinicio individual.
+En **Chollos**, el formulario admite EAN-8, UPC-A de 12 cifras y EAN-13 con control válido. Cada producto dispone de una tarjeta y ofertas ordenadas por precio ascendente, igual que PS5 y Switch. Se muestra el precio del artículo; gastos de envío aparte. El registro se comparte con el worker `workers/price_tracker` mediante su SQLite, conservando historial y destinatarios. El worker forma parte del mismo repositorio e incorpora las altas sin reinicio individual.
 
 PcComponentes y MediaMarkt se han validado con búsquedas y fichas reales. Chollometro se consulta por sus fuentes públicas existentes y exige coincidencia EAN para productos añadidos. Amazon (sin precios) e Idealo (403) continúan desactivados; no se presentan como fuentes operativas.
 
@@ -54,11 +54,11 @@ Cada tarjeta EAN incluye **Eliminar**, con confirmación. Deja de seguir ese pro
 
 **PS5 y Switch también son eliminables** desde su tarjeta, igual que los EAN. Al retirarlas se detienen sus consultas y avisos, no solo se ocultan. Las familias retiradas muestran **Volver a seguir**. El historial se conserva y los EAN continúan usando sus tiendas, aunque se retire PS5 o Switch. El mismo control existe en web, iOS y macOS, con la versión pública común.
 
-### Recuperación de conexiones SSH/SFTP
+### Transferencias SSH/SFTP
 
-El Organizer comprueba también si el canal SFTP está cerrado, mantiene viva la sesión SSH y aplica tiempos de espera a las lecturas. Biblioteca, espacio y CPU/RAM recuperan una conexión interrumpida con un único reintento, igual que las operaciones de subida. Se mantiene la verificación estricta de `known_hosts`; un fallo de autenticación o de clave del servidor no se trata como una interrupción recuperable. Los errores incluyen su tipo incluso cuando la excepción no tiene mensaje, sin exponer credenciales.
+El Organizer usa SSH/SFTP para las operaciones de biblioteca: comprobar destinos, crear carpetas y subir archivos. Comprueba si el canal SFTP está cerrado, mantiene viva la sesión y reintenta una sola vez tras una interrupción. Conserva la verificación estricta de `known_hosts`; los fallos de autenticación o de clave no se tratan como interrupciones recuperables. Ya no consulta CPU, RAM ni espacio de Emby por SSH. El estado del host y de los contenedores se consulta en ProxMenux desde la sección propia del Dashboard.
 
 
 ### Interfaz y tareas programadas · 1.2.0
 
-El sistema visual crema es común a las tres plataformas. Inicio ofrece accesos directos; Más agrupa biblioteca, sistema y preferencias. La sección Tareas programadas usa `GET /api/scheduled-tasks` autenticado y de solo lectura. Descubre nuevas automatizaciones y consulta resultados acotados/sanitizados sin ejecutar procesos ni publicar prompts. Véanse [Tareas programadas](../docs/TAREAS-PROGRAMADAS.md) e [instantánea del proyecto](../docs/ESTADO-PROYECTO-2026-10-21.md). Las cifras de validación de apartados anteriores son históricas de sus entregas.
+El sistema visual crema es común a las tres plataformas. Inicio concentra accesos y agenda; Más agrupa biblioteca, sistema y preferencias. ProxMenux tiene acceso directo en el menú lateral de escritorio y desde Más en móvil. Los registros técnicos se abren desde Diagnóstico. La sección Tareas programadas usa `GET /api/scheduled-tasks` autenticado y de solo lectura. Descubre nuevas automatizaciones y consulta resultados acotados/sanitizados sin ejecutar procesos ni publicar prompts. Véanse [Tareas programadas](../docs/TAREAS-PROGRAMADAS.md) e [instantánea del proyecto](../docs/ESTADO-PROYECTO-2026-10-21.md). Las cifras de validación de apartados anteriores son históricas de sus entregas.

@@ -58,12 +58,6 @@ function table(rows, cols){
   }).join("")}</tbody>`;
   return `<table class="${title>=0?'phone-card-table':''}">${head}${body}</table>`;
 }
-function embyStorageMeta(emby){
-  if(!emby.updated_at)return 'Sin fecha de lectura';
-  const d=new Date(emby.updated_at);
-  const when=isNaN(d)?String(emby.updated_at):d.toLocaleString('es-ES');
-  return `${emby.stale?'Último dato válido':'Última lectura'} · ${when}`;
-}
 function formatHistoryDate(value){
   if(!value)return "—";
   const d=new Date(value);
@@ -92,6 +86,21 @@ function renderHomeAgenda(agenda={}){
     const broadcaster=m.broadcaster?` · ${esc(m.broadcaster)}`:'';
     return `<div class="agenda-match"><div class="agenda-match__competition">${competition}${round}</div><div class="agenda-match__teams">${esc(m.local)} — ${esc(m.visitante)}</div><div class="agenda-match__details">${esc(agendaDate(m.kickoff||`${m.fecha}T${m.hora}:00`))}${broadcaster}${source?` · <a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Fuente</a>`:''}</div></div>`;
   }).join(''):`<p>${esc(schedule.message||'No hay próximos partidos confirmados.')}</p>`;
+}
+async function loadProxmenux(){
+  const status=document.getElementById('proxmenuxStatus'),frame=document.getElementById('proxmenuxFrame'),help=document.getElementById('proxmenuxHelp');
+  if(!status||!frame)return;
+  status.textContent='Comprobando ProxMenux…';status.className='proxmenux-status';
+  try{
+    const result=await dashboardJSON('/api/proxmenux/status');
+    const url=new URL(result.url||'');
+    if(url.protocol!=='https:'||!url.hostname.startsWith('proxmenux.')||url.port||url.pathname!=='/'||url.search||url.hash)throw new Error('Dirección de ProxMenux no permitida.');
+    frame.hidden=!result.available;
+    if(result.available&&frame.src!==url.href)frame.src=url.href;
+    if(help)help.hidden=result.available;
+    status.textContent=result.available?'ProxMenux está disponible en el Dashboard.':'No se pudo contactar con ProxMenux desde el Dashboard.';
+    status.classList.add(result.available?'is-available':'is-unavailable');
+  }catch(error){frame.hidden=true;if(help)help.hidden=false;status.textContent='No se pudo comprobar ProxMenux. Revisa el acceso HTTPS del monitor.';status.classList.add('is-unavailable');}
 }
 async function loadDashboard(){
   const section=document.querySelector('.view.active')?.id.replace('view-','')||'inicio';
@@ -158,32 +167,6 @@ async function loadDashboard(){
   document.getElementById('memoryNote').textContent=sys.memory_free_percent!=null
     ? `macOS utiliza RAM libre como caché. Que el porcentaje ocupado sea alto no implica por sí solo falta de memoria; fíjate también en memory_pressure y en el uso de swap.`
     : `macOS utiliza RAM libre como caché, por lo que un porcentaje ocupado alto no implica necesariamente falta de memoria.`;
-  const embySystem=d.emby_system||{};
-  document.getElementById('embyCpu').textContent=embySystem.cpu_percent!=null?`${Number(embySystem.cpu_percent).toFixed(1)}%`:'—';
-  document.getElementById('embyRam').textContent=embySystem.ram_percent!=null?`${Number(embySystem.ram_percent).toFixed(1)}%`:'—';
-  document.getElementById('embyRamHint').textContent=embySystem.ram_used!=null?`${size(embySystem.ram_used)} de ${size(embySystem.ram_total)}`:(embySystem.error||'Sin lectura');
-  document.getElementById('embyLoad').textContent=embySystem.load_1!=null?`${Number(embySystem.load_1).toFixed(2)} · ${Number(embySystem.load_5).toFixed(2)} · ${Number(embySystem.load_15).toFixed(2)}`:'—';
-  document.getElementById('embySystemHint').textContent=embySystem.updated_at?`${embySystem.stale?'Último dato válido':'Última lectura'} · ${new Date(embySystem.updated_at).toLocaleString('es-ES')}`:(embySystem.error||'1 · 5 · 15 minutos');
-  const emby=d.emby_disk||{};
-  let embyHtml='';
-  if(emby.available){
-    const eTotal=Number(emby.total||0),eFree=Number(emby.free||0),eUsed=Number(emby.used||0);
-    const ePct=eTotal>0?Math.min(100,eUsed*100/eTotal):0;
-    embyHtml=`<div class="storage-chip">
-      <strong>Servidor Emby</strong>
-      <div>${size(eFree)} libres de ${size(eTotal)}</div>
-      <div class="storage-bar"><div class="storage-bar__fill" style="width:${ePct}%"></div></div>
-      <div class="muted" style="margin-top:10px;font-size:12px">${ePct.toFixed(1)}% usado · ${size(eUsed)} ocupados</div>
-      <div class="muted" style="margin-top:6px;font-size:12px">${esc(embyStorageMeta(emby))}</div>
-      ${emby.stale&&emby.last_error?`<div class="warn" style="margin-top:6px;font-size:12px">Última actualización fallida: ${esc(emby.last_error)}</div>`:''}
-    </div>`;
-  }else{
-    embyHtml=`<div class="storage-chip">
-      <strong>Servidor Emby</strong>
-      <div class="warn">No se pudo consultar el espacio remoto</div>
-      <div class="muted" style="margin-top:8px;font-size:12px">${esc(emby.error||'Sin información')}</div>
-    </div>`;
-  }
   document.getElementById('macStorage').innerHTML=`
     <div class="storage-chip">
       <strong>Disco interno · macOS</strong>
@@ -200,7 +183,6 @@ async function loadDashboard(){
       <div class="muted" style="margin-top:10px;font-size:12px">${usedPct.toFixed(1)}% usado · ${size(used)} ocupados</div>
     </div>`;
 
-  document.getElementById('serverStorage').innerHTML=embyHtml;
 
 
   const st=d.statistics||{};
@@ -209,7 +191,8 @@ async function loadDashboard(){
   document.getElementById('statTotal').textContent=size(st.total_bytes||0);
   document.getElementById('statDownloadCount').textContent=`${st.download_count||0} descargas completadas`;
   document.getElementById('statMovedCount').textContent=`${st.moved_count||0} archivos enviados`;
-  document.getElementById('statSince').textContent=st.first_event?new Date(st.first_event).toLocaleDateString('es-ES'):'—';
+  const firstEvent=st.first_event?new Date(st.first_event):null;
+  document.getElementById('statSince').textContent=firstEvent&&Number.isFinite(firstEvent.getTime())?firstEvent.toLocaleDateString('es-ES'):'—';
 
   document.getElementById('periodStats').innerHTML=table(st.periods||[],[
     ['Periodo',r=>esc(r.label)],
@@ -447,6 +430,7 @@ async function refreshAll(){
     if(document.hidden)return;
     const tasks=[loadDashboard()];
     if(document.getElementById('view-logs').classList.contains('active'))tasks.push(loadLogs());
+    if(document.getElementById('view-proxmenux').classList.contains('active'))tasks.push(loadProxmenux());
     if(document.getElementById('view-chollos').classList.contains('active'))tasks.push(loadDeals());
     if(document.getElementById('view-amule').classList.contains('active')||['inicio','descargas'].some(v=>document.getElementById('view-'+v).classList.contains('active')))tasks.push(loadAmule());
     if(window.ToneOperations)tasks.push(window.ToneOperations.refresh());
@@ -477,8 +461,8 @@ function updatePhoneDownloadCount(){
   document.getElementById('phoneDownloadCount').textContent=String(phoneDirectCount+(phoneAmuleCount||0));
   document.getElementById('phoneDownloadHint').textContent=phoneAmuleCount==null?'Cola de enlaces':'Enlaces y aMule';
 }
-const phoneTitles={tonetti:'Tonetti',pokemon:'Adivina el Pokémon',inicio:'Inicio',descargas:'Descargas',amule:'aMule',chollos:'Chollos',mas:'Más',equipos:'Equipos',historial:'Historial',estadisticas:'Estadísticas',logs:'Logs',ajustes:'Preferencias',organizer:'Revisar archivos',calendario:'Calendario de anime',diagnostico:'Diagnóstico',tareas:'Tareas programadas'};
-function phoneGroup(view){return view==='amule'?'descargas':['tonetti','pokemon','equipos','historial','estadisticas','logs','ajustes','organizer','calendario','diagnostico','tareas'].includes(view)?'mas':view;}
+const phoneTitles={proxmenux:'ProxMenux',tonetti:'Tonetti',pokemon:'Adivina el Pokémon',inicio:'Inicio',descargas:'Descargas',amule:'aMule',chollos:'Chollos',mas:'Más',equipos:'Equipos',historial:'Historial',estadisticas:'Estadísticas',logs:'Logs',ajustes:'Preferencias',organizer:'Revisar archivos',calendario:'Calendario de anime',diagnostico:'Diagnóstico',tareas:'Tareas programadas'};
+function phoneGroup(view){return view==='amule'?'descargas':['tonetti','pokemon','equipos','historial','estadisticas','logs','ajustes','organizer','calendario','diagnostico','tareas','proxmenux'].includes(view)?'mas':view;}
 function updateNavigationSelection(view){
   const desktopTabs=[...document.querySelectorAll('[data-desktop-tab]')];
   const directDesktop=!phoneMedia.matches&&desktopTabs.some(button=>button.dataset.desktopTab===view);
@@ -521,7 +505,6 @@ function renderPhoneSummary(d){
   document.getElementById('phoneSuccessCount').textContent=String(h.success||0);
   const alert=document.getElementById('phoneAlert');alert.hidden=!failed&&!h.errors;
   alert.textContent=`${failed?'Hay servicios que revisar. ':''}${h.errors?`${h.errors} errores registrados en 24 h. `:''}Ver diagnóstico ›`;
-  document.getElementById('phoneLatest').textContent=d.history?.[0]?.title||'Consulta tu historial';
   document.getElementById('phoneUpdated').textContent='Actualizado · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
 }
 document.querySelectorAll('[data-phone-go]').forEach(b=>b.addEventListener('click',()=>navigateDashboard(b.dataset.phoneGo,{focus:true})));

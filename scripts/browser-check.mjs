@@ -10,6 +10,7 @@ try{
     await new Promise(r=>setTimeout(r,100));
   }
   browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});const page=await browser.newPage();const errors=[];
+  await page.route('https://proxmenux.example.org/**',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><h1>ProxMenux de prueba</h1>'}));
   page.on('pageerror',e=>errors.push(e.message));
   await mkdir('test-results/browser',{recursive:true});
   await page.goto('http://127.0.0.1:8877/');
@@ -26,11 +27,15 @@ try{
       const cellWidth=nav.buttons[0].width,centerStep=nav.buttons[1].center-nav.buttons[0].center;
       assert(nav.buttons.every(b=>Math.abs(b.width-cellWidth)<1),'Los cuatro accesos móviles deben tener el mismo ancho');
       assert(nav.buttons.every((b,i)=>i===0||Math.abs((b.center-nav.buttons[i-1].center)-centerStep)<1),'Los centros de la navegación móvil deben quedar equidistantes');
+      await page.locator('.phone-nav').getByRole('button',{name:'Más',exact:true}).click();
+      await page.locator('#view-mas [data-phone-go="equipos"]').click();
       assert((await page.locator('#homeHosts .host-panel__title').first().textContent()).includes('Mac Studio'));
+      await page.locator('.phone-nav').getByRole('button',{name:'Inicio',exact:true}).click();
     }
     for(const name of ['Inicio','Descargas','Chollos','Más']){
       await page.locator('.phone-nav').getByRole('button',{name,exact:true}).click();
       await page.getByRole('heading',{name,exact:true,level:1}).waitFor();
+      if(name==='Chollos')await page.waitForFunction(()=>document.getElementById('dealStatus')?.textContent!=='Cargando…');
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Overflow ${name} at ${width}`);
       assert.equal(await page.locator('#amuleSearchForm').count(),1);
       await page.screenshot({path:`test-results/browser/${width}-${name}.png`,fullPage:true});
@@ -52,7 +57,9 @@ try{
   await page.screenshot({path:'test-results/browser/390-deal-activity.png',fullPage:true});
   await page.locator('.phone-nav').getByRole('button',{name:'Más',exact:true}).click();
   await page.getByRole('button',{name:/Equipos y servicios/}).click();
-  assert(await page.locator('#homeHosts .host-panel').first().evaluate(el=>el.getBoundingClientRect().left-el.closest('details').getBoundingClientRect().left)>=12);
+  assert.equal(await page.locator('#homeHosts .host-panel__title').count(),1);
+  assert.equal(await page.locator('#homeHosts .host-panel__title').first().textContent().then(t=>t.includes('Mac Studio')),true);
+  assert.equal(await page.locator('#homeHosts .host-panel__title').filter({hasText:'Emby'}).count(),0);
   await page.locator('.phone-nav').getByRole('button',{name:'Chollos',exact:true}).click();
   await page.getByRole('button',{name:'Alertas',exact:true}).click();
   await page.getByRole('heading',{name:'Alertas de PlayStation 5'}).waitFor();
@@ -154,8 +161,8 @@ try{
   await page.unroute('**/api/dashboard?*');
   for(const width of [320,390,600,768,1024,1440,2560]){
     await page.setViewportSize({width,height:1000});
-    await page.locator('.phone-nav').getByRole('button',{name:'Inicio',exact:true}).click();
-    await page.locator('#view-inicio [data-phone-go="tareas"]').click();
+    await page.locator('.phone-nav').getByRole('button',{name:'Más',exact:true}).click();
+    await page.locator('#view-mas [data-phone-go="tareas"]').click();
     await page.locator('.scheduled-card h3').getByText('Anime: Japón y avisos',{exact:true}).waitFor();
     assert.equal(await page.locator('.scheduled-card').count(),3);
     assert.equal(await page.locator('.task-run').count(),3);
@@ -202,20 +209,43 @@ try{
   // Verify secondary views remain accessible and fit the viewport after redesign.
   for(const width of [390,1440]){
     await page.setViewportSize({width,height:1000});
-    for(const [route,title] of [['equipos','Equipos'],['estadisticas','Estadísticas'],['historial','Historial'],['ajustes','Preferencias'],['logs','Logs']]){
+    for(const [route,title] of [['equipos','Equipos'],['estadisticas','Estadísticas'],['historial','Historial'],['ajustes','Preferencias'],['diagnostico','Diagnóstico']]){
       await page.locator('.phone-nav').getByRole('button',{name:'Más',exact:true}).click();
       await page.locator(`#view-mas [data-phone-go="${route}"]`).click();
       await page.getByRole('heading',{name:title,exact:true,level:1}).waitFor();
+      if(route==='estadisticas')assert.notEqual(await page.locator('#statSince').textContent(),'Invalid Date');
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${route} overflow ${width}`);
       assert.equal(await page.locator('.phone-nav [aria-current=page]:visible').count(),1);
       await page.screenshot({path:`test-results/browser/${width}-${route}.png`,fullPage:true});
     }
   }
-  for(const route of ['calendario','tareas','logs']){
+  for(const route of ['calendario','tareas','proxmenux']){
     await page.locator('.phone-nav').getByRole('button',{name:'Más',exact:true}).click();
     await page.locator(`#view-mas [data-phone-go="${route}"]`).click();
+    if(route==='proxmenux'){
+      await page.getByText('ProxMenux está disponible en el Dashboard.',{exact:true}).waitFor();
+      const proxmenuxFrame=page.locator('#proxmenuxFrame');
+      await proxmenuxFrame.waitFor({state:'visible'});
+      assert.equal(await proxmenuxFrame.getAttribute('src'),'https://proxmenux.example.org/');
+      assert.equal(await page.frameLocator('#proxmenuxFrame').locator('h1').textContent(),'ProxMenux de prueba');
+      for(const width of [390,1440]){
+        await page.setViewportSize({width,height:1000});
+        const geometry=await page.locator('.proxmenux-card').evaluate(card=>{
+          const cardRect=card.getBoundingClientRect(),viewRect=card.closest('.view').getBoundingClientRect();
+          return {left:cardRect.left,right:cardRect.right,width:cardRect.width,viewLeft:viewRect.left,viewRight:viewRect.right,center:cardRect.left+cardRect.width/2,viewCenter:viewRect.left+viewRect.width/2};
+        });
+        assert(geometry.width>0 && geometry.left>=geometry.viewLeft && geometry.right<=geometry.viewRight,`ProxMenux card outside view at ${width}`);
+        assert(Math.abs(geometry.center-geometry.viewCenter)<2,`ProxMenux card is off-center at ${width}`);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`ProxMenux overflow ${width}`);
+        await page.screenshot({path:`test-results/browser/${width}-proxmenux.png`,fullPage:true});
+      }
+    }
     for(const width of [390,1440,390]){await page.setViewportSize({width,height:1000});await page.waitForFunction(()=>[...document.querySelectorAll('.phone-nav [aria-current=page]')].filter(el=>el.getClientRects().length).length===1);assert.equal(await page.locator('.phone-nav [aria-current=page]:visible').count(),1);}
   }
+  await page.locator('.phone-nav').getByRole('button',{name:'Más',exact:true}).click();
+  await page.locator('#view-mas [data-phone-go="diagnostico"]').click();
+  await page.locator('#view-diagnostico [data-phone-go="logs"]').click();
+  await page.locator('#view-logs #organizer_out').waitFor({state:'visible'});
   assert.deepEqual(errors,[]);
   console.log('Browser checks: responsive layouts, operations, forms, unique controls, preferences, offline warning; no JavaScript exceptions.');
 }finally{if(browser)await browser.close();server.kill();}

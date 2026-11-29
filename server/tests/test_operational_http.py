@@ -86,8 +86,6 @@ class OperationalHTTPTests(unittest.TestCase):
              patch.object(self.viewer,'dashboard_summary',return_value={'history_24h':{'count':0,'success':0,'errors':0,'downloaded_bytes':0,'moved_bytes':0}}), \
              patch.object(self.viewer,'recent_history',return_value=[]), \
              patch.object(self.viewer,'disk_info',return_value={'total':0,'free':0}), \
-             patch.object(self.viewer,'emby_storage_snapshot',return_value={}), \
-             patch.object(self.viewer,'emby_system_snapshot',return_value={}), \
              patch.object(self.viewer,'service_state',return_value={'running':True}):
             self.assertEqual(self.request('GET','/api/dashboard?section=home',Authorization='')[0],401)
             status,headers,body=self.request('GET','/api/dashboard?section=home')
@@ -95,6 +93,16 @@ class OperationalHTTPTests(unittest.TestCase):
         self.assertEqual(headers['Cache-Control'],'no-store')
         self.assertEqual(json.loads(body)['agenda'],agenda)
         snapshot.assert_called_once()
+
+    def test_proxmenux_status_is_authenticated_and_read_only(self):
+        self.viewer.snapshots.values.pop('proxmenux_status',None)
+        with patch('proxmenux.snapshot',return_value={'available':True,'url':'https://proxmenux.example.org/','status_code':200}) as check:
+            self.assertEqual(self.request('GET','/api/proxmenux/status',Authorization='')[0],401)
+            status,headers,body=self.request('GET','/api/proxmenux/status')
+        self.assertEqual(status,200)
+        self.assertEqual(headers['Cache-Control'],'no-store')
+        self.assertEqual(json.loads(body),{'available':True,'url':'https://proxmenux.example.org/','status_code':200})
+        check.assert_called_once()
 
     def test_manual_tasks_need_auth_origin_valid_body_and_allowlist(self):
         with patch('task_runner.start',return_value=({'ok':True,'state':'running'},202)) as start:

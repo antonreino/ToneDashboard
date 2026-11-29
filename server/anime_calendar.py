@@ -194,6 +194,13 @@ def refresh_metadata(progress=None):
             updated.append(ident)
         except (ValueError,OSError,KeyError) as exc:failed.append({'id':ident,'error':str(exc)})
         if progress:progress({'completed':len(updated)+len(failed),'total':len(targets),'id':ident,'failed':len(failed)})
+    # Keep the visible review date in sync only after a complete pass.
+    # A partial catalogue outage must not make stale data look current.
+    if not failed:
+        with LOCK:
+            data=read_data()
+            data['checked_at']=datetime.now(ZoneInfo('Europe/Madrid')).date().isoformat()
+            private_write(ROOT/'schedule.json',validate(data))
     return {'updated':len(updated),'failed':failed,'warnings':warnings}
 
 

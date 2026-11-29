@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import sqlite3
+import ssl
 import subprocess
 import sys
 import threading
@@ -28,8 +29,6 @@ from state_db import (
     download_page, history_page,
     dashboard_statistics,
     dashboard_summary,
-    emby_storage_snapshot,
-    emby_system_snapshot,
     add_history,
     init_db,
     queue_download_request,
@@ -221,7 +220,7 @@ def _price_bot_policy() -> tuple[set[str] | None, float | None]:
             for source in _tracked_products_module().configured_sources(PRICE_BOT_DB, cfg.get("sources", []))
         }
         module = _tracked_products_module()
-        enabled.update(s["name"] for s in module.product_sources(module.list_products(PRICE_BOT_DB), cfg.get("sources", [])))
+        enabled.update(s["name"] for s in module.product_sources(module.list_products(PRICE_BOT_DB), cfg.get("sources", []), cfg.get("product_urls", {})))
         stale = float(cfg.get("stale_after_seconds", 0) or 0)
         return enabled, stale if stale > 0 else None
     except Exception:
@@ -352,7 +351,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", f"{self._session_cookie_name}={self._session_token()}; Path=/; Secure; HttpOnly; SameSite=Strict")
         if disposition:self.send_header('Content-Disposition',disposition)
         if content_type.startswith('text/html'):
-            self.send_header('Content-Security-Policy',"frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'")
+            from proxmenux import frame_origin
+            self.send_header('Content-Security-Policy',f"frame-src 'self' {frame_origin()}; object-src 'none'; base-uri 'self'; frame-ancestors 'self'")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -459,6 +459,11 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps({"logs": {name: tail(path, lines) for name, path in LOGS.items()}}, ensure_ascii=False).encode("utf-8")
             self.send_bytes(body, "application/json; charset=utf-8")
             return
+        if parsed.path == "/api/proxmenux/status":
+            from proxmenux import snapshot as proxmenux_snapshot
+            data = snapshots.get("proxmenux_status", 10, proxmenux_snapshot)
+            self.send_bytes(json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+            return
         if parsed.path == "/api/deals":
             query = parse_qs(parsed.query)
             try:
@@ -489,8 +494,6 @@ class Handler(BaseHTTPRequestHandler):
                 "history": recent_history(40),
                 "disk": disk_info(GAME_DOWNLOAD_DIR),
                 "internal_disk": disk_info(Path("/")),
-                "emby_disk": emby_storage_snapshot(),
-                "emby_system": emby_system_snapshot(),
                 "system": snapshots.get("system", 10, mac_system_snapshot) if section in ("all","equipos") else {},
                 "agenda": snapshots.get("home_agenda", 600, home_agenda.snapshot),
             }
@@ -728,14 +731,23 @@ def main():
     host = str(args.host or "127.0.0.1").strip()
     if host not in ("127.0.0.1", "localhost", "::1") and (not DASHBOARD_USER or not DASHBOARD_PASSWORD):
         raise SystemExit("Para exponer el Dashboard fuera de localhost configura DASHBOARD_USER y DASHBOARD_PASSWORD en .env")
+    tls_cert = (os.getenv("DASHBOARD_TLS_CERT") or "").strip()
+    tls_key = (os.getenv("DASHBOARD_TLS_KEY") or "").strip()
+    if bool(tls_cert) != bool(tls_key):
+        raise SystemExit("Configura juntos DASHBOARD_TLS_CERT y DASHBOARD_TLS_KEY")
     init_db()
     TORRENT_DROP_DIR.mkdir(parents=True, exist_ok=True)
     server = BoundedHTTPServer((host, args.port), Handler)
+    if tls_cert:
+        tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls_context.load_cert_chain(tls_cert, tls_key)
+        server.socket = tls_context.wrap_socket(server.socket, server_side=True)
     shown_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
     from operations import maintenance_loop
     maintenance_stop=threading.Event()
     threading.Thread(target=maintenance_loop,args=(PRICE_BOT_DB,maintenance_stop),daemon=True).start()
-    print(f"Dashboard: http://{shown_host}:{args.port} (bind {host})", flush=True)
+    scheme = "https" if tls_cert else "http"
+    print(f"Dashboard: {scheme}://{shown_host}:{args.port} (bind {host})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -12,6 +12,12 @@ Panel privado unificado para web, macOS e iOS. Reúne Tonetti, descargas, Organi
 
 Los historiales Git originales están integrados mediante subtrees sin squash. Los datos y secretos quedan fuera de Git.
 
+## OpenCode local
+
+OpenCode Desktop puede usar Ollama local como proveedor. Inicia Ollama con el script servir.sh de su instalación antes de usar el modelo; la API debe escuchar únicamente en 127.0.0.1:11434 y los modelos pueden residir en un volumen externo. macOS puede impedir que un LaunchAgent lea ese volumen hasta que se conceda explícitamente acceso a la aplicación correspondiente. Comprueba /api/tags en loopback y realiza una generación antes de dar por operativo el modelo.
+
+OpenCode y Tonetti son superficies distintas: que el modelo local responda en OpenCode no cambia por sí solo el motor configurado para Tonetti en ToneDashboard.
+
 ## Instalar o actualizar
 
 Python3.12 o posterior. En macOS:
