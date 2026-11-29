@@ -14,9 +14,9 @@ Los historiales Git originales están integrados mediante subtrees sin squash. L
 
 ## OpenCode local
 
-OpenCode Desktop puede usar Ollama local como proveedor. Inicia Ollama con el script servir.sh de su instalación antes de usar el modelo; la API debe escuchar únicamente en 127.0.0.1:11434 y los modelos pueden residir en un volumen externo. macOS puede impedir que un LaunchAgent lea ese volumen hasta que se conceda explícitamente acceso a la aplicación correspondiente. Comprueba /api/tags en loopback y realiza una generación antes de dar por operativo el modelo.
+Ollama se ejecuta con la aplicación oficial de macOS y conserva sus modelos en `/Volumes/Datos/IA/Nemotron/modelos`; el servicio debe escuchar solo en `127.0.0.1:11434`. OpenCode Desktop usa ese proveedor local. Para comprobar el runtime, consulta `/api/tags` en loopback y realiza una generación.
 
-OpenCode y Tonetti son superficies distintas: que el modelo local responda en OpenCode no cambia por sí solo el motor configurado para Tonetti en ToneDashboard.
+Tonetti se conecta directamente al agente de código `build` de OpenCode Desktop por su API local autenticada (`127.0.0.1:49374`). Conserva una sesión por conversación, fija el directorio de trabajo al repositorio y usa el modelo local `nemotron-3.5-lightning:30b-mlx`. Las credenciales se leen en tiempo de ejecución de `~/.config/opencode/service.json`; no se copian al repositorio ni a `.env`. OpenCode Desktop debe estar abierto para que Tonetti pueda responder.
 
 ## Instalar o actualizar
 

@@ -17,7 +17,7 @@ class TonettiTests(unittest.TestCase):
     def test_async_persists_and_limits_concurrency(self):
         entered=threading.Event();release=threading.Event()
         def answer(*args,**kwargs):
-            entered.set();release.wait(3);return 'Emby está documentado en 192.168.1.177.',[{'source':'agent','reference':'openclaw:test'}]
+            entered.set();release.wait(3);return 'Emby está documentado en 192.168.1.177.',[{'source':'agent','reference':'opencode:test'}]
         with patch.object(tonetti.service,'generate',side_effect=answer) as call:
             self.assertEqual(tonetti.start({'message':'¿Dónde está Emby?'})[1],202)
             self.assertTrue(entered.wait(2));self.assertEqual(tonetti.start({'message':'otra'})[1],409)

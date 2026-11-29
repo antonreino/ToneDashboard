@@ -14,13 +14,13 @@ if hashlib.sha256(package.read_bytes()).hexdigest()!=manifest['sha256']:
 if str(package) not in sys.path:sys.path.insert(0,str(package))
 from tonetti_core import service,storage
 ROOT=Path(__file__).resolve().parents[1]/'data'/'tonetti'
-MODEL='openclaw/tonetti'
+MODEL='opencode/build'
 _LOCK=service.LOCK
 
 # Keep Tonetti's established Dashboard history, attachments and asynchronous API,
-# while delegating reasoning and tool use to the single OpenClaw agent.
-from openclaw_tonetti import generate as _openclaw_generate
-service.generate=_openclaw_generate
+# while delegating reasoning and tool use to OpenCode's coding agent.
+from opencode_tonetti import generate as _opencode_generate
+service.generate=_opencode_generate
 
 def refresh_sources():
     # Explicit local trees only; read and index source, never execute it.

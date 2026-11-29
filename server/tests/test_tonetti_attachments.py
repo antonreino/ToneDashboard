@@ -20,12 +20,12 @@ class Attachments(unittest.TestCase):
    with self.assertRaises(ValueError):self.put(name,b'test')
   for ident in ['../escape','x'*32]:
    with self.assertRaises(ValueError):a.get(self.root,ident,tonetti.storage.connect)
- def test_photo_is_resized_jpeg_and_available_to_openclaw_bridge(self):
+ def test_photo_is_resized_jpeg_and_available_to_opencode_bridge(self):
   out=io.BytesIO();Image.new('RGB',(2000,1000),'red').save(out,'PNG')
   item=self.put('foto.png',out.getvalue());row,path=a.get(self.root,item['id'],tonetti.storage.connect,True)
   with Image.open(path) as image:self.assertEqual(image.format,'JPEG');self.assertLessEqual(max(image.size),1280)
-  import openclaw_tonetti
-  prompt=openclaw_tonetti._attachment_prompt(self.root,[item['id']],lambda ids:a.context(self.root,ids,tonetti.storage.connect))
+  import opencode_tonetti
+  prompt=opencode_tonetti._attachment_prompt(self.root,[item['id']],lambda ids:a.context(self.root,ids,tonetti.storage.connect))
   self.assertIn(str(self.root/'attachments'/(item['id']+'.jpg')),prompt)
   self.assertIn('view_image',prompt)
  def test_invalid_image_pdf_and_binary_text_rejected(self):
