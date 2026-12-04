@@ -24,6 +24,8 @@
     const desk = make('span', 'agent-sprite__desk');
     desk.append(make('i'), make('b'));
     sprite.append(person, desk);
+    const chair = make('span', 'agent-sprite__chair');
+    sprite.append(chair);
     const copy = make('span', 'agent-resident__copy');
     copy.append(make('strong', '', agent.name), make('small', '', agent.role));
     const badge = make('span', `agent-state agent-state--${agent.state || 'error'}`);
@@ -38,13 +40,21 @@
     button.type = 'button';
     button.dataset.processId = process.id;
     button.setAttribute('aria-label', `Abrir registros de ${process.name}, ${process.state_label}`);
+    const sprite = make('span', 'process-sprite');
+    sprite.setAttribute('aria-hidden', 'true');
+    const person = make('span', 'agent-sprite__person');
+    person.append(make('i', 'agent-sprite__hat'), make('i', 'agent-sprite__head'), make('i', 'agent-sprite__body'), make('i', 'agent-sprite__scarf'), make('i', 'agent-sprite__feet'));
+    const desk = make('span', 'agent-sprite__desk');
+    desk.append(make('i'), make('b'));
+    const chair = make('span', 'agent-sprite__chair');
+    sprite.append(person, desk, chair);
     const emblem = make('span', 'process-emblem', process.id === 'bot-observer' ? '◉' : process.id === 'price-tracker' ? '¤' : process.id === 'emby-organizer' ? '▤' : '✧');
     emblem.setAttribute('aria-hidden', 'true');
     const copy = make('span', 'process-resident__copy');
     copy.append(make('strong', '', process.name), make('small', '', process.description));
     const badge = make('span', `process-state process-state--${process.state || 'error'}`);
     badge.append(make('i'), document.createTextNode(process.state_label || 'Revisar'));
-    button.append(emblem, copy, badge);
+    button.append(sprite, emblem, copy, badge);
     button.addEventListener('click', () => showLogs(process));
     return button;
   }
