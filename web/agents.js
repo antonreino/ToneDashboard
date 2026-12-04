@@ -17,14 +17,18 @@
     button.type = 'button';
     button.dataset.agentId = agent.id;
     button.setAttribute('aria-label', `Abrir chat con ${agent.name}, ${agent.state_label}`);
-    const portrait = make('span', 'agent-portrait');
-    portrait.setAttribute('aria-hidden', 'true');
-    portrait.append(make('i', '', '✦'));
+    const sprite = make('span', 'agent-sprite');
+    sprite.setAttribute('aria-hidden', 'true');
+    const person = make('span', 'agent-sprite__person');
+    person.append(make('i', 'agent-sprite__hat'), make('i', 'agent-sprite__head'), make('i', 'agent-sprite__body'), make('i', 'agent-sprite__scarf'), make('i', 'agent-sprite__feet'));
+    const desk = make('span', 'agent-sprite__desk');
+    desk.append(make('i'), make('b'));
+    sprite.append(person, desk);
     const copy = make('span', 'agent-resident__copy');
-    copy.append(make('strong', '', agent.name), make('small', '', `${agent.role} · ${agent.model_name}`));
+    copy.append(make('strong', '', agent.name), make('small', '', agent.role));
     const badge = make('span', `agent-state agent-state--${agent.state || 'error'}`);
     badge.append(make('i'), document.createTextNode(agent.state_label || 'Revisar'));
-    button.append(portrait, copy, badge);
+    button.append(sprite, copy, badge);
     button.addEventListener('click', () => openChat(agent));
     return button;
   }
