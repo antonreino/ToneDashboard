@@ -1,22 +1,22 @@
 # Tone Dashboard · 1.2.2
 
-Panel privado unificado para web, macOS e iOS. Reúne Tonetti, descargas, Organizer, ofertas, calendario, automatizaciones y diagnóstico en una sola interfaz adaptable.
+Panel privado unificado para web, macOS e iOS. Reúne agentes locales, descargas, Organizer, ofertas, calendario, automatizaciones y diagnóstico en una sola interfaz adaptable.
 
 ## Estructura
 
 - `web/`: **una sola interfaz**, adaptable a navegador, Mac, iPhone e iPad. Pantallas, formularios, precios y diálogos compartidos.
-- `server/`: API autenticada, métricas, historial, Organizer y automatización de descargas.
+- `server/`: API autenticada, agentes locales, métricas, Organizer y automatización de descargas.
 - `workers/price_tracker/`: PS5/Switch/EAN y bot Telegram; la API utiliza este mismo paquete dentro del repositorio.
 - `apple/`: contenedor SwiftUI/WebKit para macOS/iOS. Solo ajustes, llavero, aislamiento por origen/cuenta, selección de archivos y diálogos nativos. No replica pantallas ni modelos de ofertas.
 - `VERSION`: versión común. El contador interno de Apple se conserva para permitir actualizaciones y no se muestra al usuario.
 
 Los historiales Git originales están integrados mediante subtrees sin squash. Los datos y secretos quedan fuera de Git.
 
-## OpenCode local
+## Agente de código local
 
-Ollama se ejecuta con la aplicación oficial de macOS y conserva sus modelos en `/Volumes/Datos/IA/Nemotron/modelos`; el servicio debe escuchar solo en `127.0.0.1:11434`. OpenCode Desktop usa ese proveedor local. Para comprobar el runtime, consulta `/api/tags` en loopback y realiza una generación.
+OpenCode CLI sirve de puente entre la sala de Agentes y el proveedor OpenAI-compatible de oMLX en `127.0.0.1:8000/v1`. La configuración local selecciona Qwen3.8-27B-oQ4e-mtp y limita el contexto del agente a 32k tokens. OpenCode escucha únicamente en `127.0.0.1:49374`; el Dashboard valida esa dirección y carga las credenciales locales en tiempo de ejecución, sin guardarlas en el repositorio ni devolverlas al navegador. Si existe la configuración local, el instalador registra `com.tone.opencode-agent` para arrancar OpenCode al iniciar sesión.
 
-Tonetti se conecta directamente al agente de código `build` de OpenCode Desktop por su API local autenticada (`127.0.0.1:49374`). Conserva una sesión por conversación, fija el directorio de trabajo al repositorio y usa el modelo local `nemotron-3.5-lightning:30b-mlx`. Las credenciales se leen en tiempo de ejecución de `~/.config/opencode/service.json`; no se copian al repositorio ni a `.env`. OpenCode Desktop debe estar abierto para que Tonetti pueda responder.
+Cada petición de chat crea una sesión temporal de OpenCode y la elimina al finalizar. Los mensajes no se guardan en la base de datos ni en copias del Dashboard. OpenCode solicita aprobación puntual antes de las acciones protegidas; la interfaz solo ofrece aprobar una vez o rechazar.
 
 ## Instalar o actualizar
 
@@ -31,9 +31,9 @@ cp workers/price_tracker/.env.example workers/price_tracker/.env
 bash scripts/install-macos-services.sh
 ```
 
-Para una instalación migrada: `git pull --ff-only`, instalar `requirements.txt` en `.venv` y ejecutar el instalador de servicios. Conserva los archivos privados, SQLite, colas, historial y destinatarios. Evita actualizar a mitad de una transferencia.
+Para una instalación migrada: `git pull --ff-only`, instalar `requirements.txt` en `.venv` y ejecutar el instalador de servicios. Conserva los archivos privados, SQLite, colas y destinatarios. Evita actualizar a mitad de una transferencia.
 
-El dashboard mantiene el puerto8765 y las rutas API. El tracker utiliza `workers/price_tracker/data/prices.sqlite3`. Organizer, descargas e historial mantienen `~/.local/share/emby_organizer`; los identificadores LaunchAgent `com.tone.*` se conservan. No se añaden servicios permanentes.
+El dashboard mantiene el puerto 8765 y las rutas API. El tracker utiliza `workers/price_tracker/data/prices.sqlite3`. Organizer y descargas mantienen `~/.local/share/emby_organizer`; los identificadores LaunchAgent `com.tone.*` se conservan. El servicio local de OpenCode se instala solo cuando están presentes su ejecutable y configuración. `com.tone.bot-observer` vigila los bots por separado del Dashboard.
 
 ## Apps Apple
 
@@ -59,7 +59,7 @@ La portada reúne «Calendario Antón» y el próximo partido del Dépor/Barça.
 
 ## Funciones actuales
 
-- **Tonetti:** conversaciones persistentes, historial paginado, Markdown seguro, recuperación de contexto y adjuntos privados de texto, PDF, DOCX e imágenes. Las acciones sensibles se preparan como planes confirmables y las tareas permitidas tienen identificadores y límites fijos.
+- **Agentes:** sala común para el agente de código local y sala contigua para Centinela, Organizer, Price Tracker, bot de descargas, avisos Emby y Entradas Madrid. Centinela comprueba launchd y los registros cada minuto, avisa por Telegram cuando un proceso falla o se recupera, reintenta los avisos no entregados con espera creciente y guarda solo estados y eventos. Las incidencias existentes al instalarse forman su estado inicial, sin notificación de prueba. Los agentes añadidos usan modelos locales disponibles; las sesiones de chat son temporales. Los registros permitidos se acotan y sanea su contenido sensible.
 - **Descargas:** enlaces HTTP/HTTPS validados, torrents, pausa, reanudación, cancelación, progreso, velocidad, tiempo estimado e historial. Los destinos, redirecciones y tamaños se comprueban en el servidor.
 - **aMule:** búsqueda por Kad/servidor, filtros, incorporación por hash exacto y seguimiento de la cola mediante EC local autenticado.
 - **Organizer y Emby:** clasificación y revisión de archivos, reglas recordadas, cuarentena, publicación SFTP segura, refresco de bibliotecas y métricas de almacenamiento y sistema.
@@ -85,9 +85,9 @@ Se muestran como máximo 500 resultados, ordenados por fuentes. Un archivo con c
 
 ## Navegación compartida y presentación adaptable
 
-En pantallas de hasta 600 px, la interfaz utiliza cuatro accesos inferiores: Inicio, Descargas, Chollos y Más. Inicio resume servicios y actividad; Descargas reúne la cola de aMule y las descargas del panel, con historial separado. El buscador aMule mantiene sus filtros plegables. Más agrupa equipos, estadísticas, historial, preferencias de lectura y Logs como última opción. Los ajustes de conexión permanecen en el contenedor nativo.
+En pantallas de hasta 600 px, la interfaz utiliza cuatro accesos inferiores: Inicio, Descargas, Chollos y Más. Inicio resume servicios y actividad; Descargas reúne la cola de aMule y las descargas del panel, con historial separado. El buscador aMule mantiene sus filtros plegables. Más agrupa Agentes, equipos, estadísticas, historial y preferencias de lectura. Los registros de procesos se abren desde sus tarjetas en Agentes. Los ajustes de conexión permanecen en el contenedor nativo.
 
-Las tarjetas muestran primero nombre, estado y progreso; los detalles se despliegan y conservan su apertura durante las actualizaciones. Chollos destaca la oferta más barata por producto y permite abrir las demás. Web y macOS utilizan la misma navegación compartida, con barra lateral a partir de 601 px. Inicio presenta el resumen; las herramientas se encuentran en Más, con Logs al final. En escritorio las tablas muestran sus columnas y Chollos todas sus ofertas ordenadas. Los formularios y las colas son únicos para todos los tamaños: cambiar el ancho conserva valores, sección activa y estado, sin duplicar identificadores, credenciales ni lógica del servidor. El historial de descargas se puede consultar con el filtro Historial.
+Las tarjetas muestran primero nombre, estado y progreso; los detalles se despliegan y conservan su apertura durante las actualizaciones. Chollos destaca la oferta más barata por producto y permite abrir las demás. Web y macOS utilizan la misma navegación compartida, con barra lateral a partir de 601 px. Inicio presenta el resumen; las herramientas se encuentran en Más. En escritorio las tablas muestran sus columnas y Chollos todas sus ofertas ordenadas. Los formularios y las colas son únicos para todos los tamaños: cambiar el ancho conserva valores, sección activa y estado, sin duplicar identificadores, credenciales ni lógica del servidor. El historial de descargas se puede consultar con el filtro Historial.
 
 ## Novedades 1.1
 
@@ -114,6 +114,12 @@ La versión 1.2.0 comparte un tema crema entre web, Mac e iPhone, con accesos di
 - [Catálogo de tareas y registro de nuevas automatizaciones](docs/TAREAS-PROGRAMADAS.md)
 - [Operación, datos y recuperación](docs/OPERACIONES.md)
 
-## Novedades 1.2.2
+## Agentes locales
 
-Tonetti incorpora conversaciones, historial paginado, Markdown seguro y adjuntos privados. El calendario distingue anuncios oficiales de temporada y episodios emitidos. El widget Tone Usage localiza ChatGPT también en el disco de datos. La integración retirada ya no forma parte de la interfaz, del servidor, de las apps, de las pruebas ni de la documentación.
+La interfaz nueva sustituye la antigua sección de conversación por dos salas visuales. La sala común muestra el estado del agente de código y permite abrir un chat temporal; la sala de operaciones agrupa Centinela y cinco bots del Mac, con acceso a registros saneados. Un proceso se marca para revisión si launchd lo encuentra detenido o hay un error fechado dentro de los últimos 15 minutos. El registro no permite ejecutar órdenes ni controla servicios.
+
+La lista inicial incluye Tonetti como nombre visible del agente de código. Los agentes adicionales se guardan únicamente en `~/Library/Application Support/ToneDashboard/agents.json` con permisos privados y se limitan a modelos del proveedor local. No se conservan transcripciones ni adjuntos. El observador guarda su estado, últimos 100 cambios y marcas de tiempo en `bot-observer.json` con modo 0600; vuelve a leer el token y destinatario de Telegram desde `server/.env` al enviar cada aviso. Para revisar el runtime, consultar `/api/info` de OpenCode y `/v1/models` de oMLX en loopback.
+
+Qwen3.8-27B-oQ4e-mtp sigue como modelo predeterminado de Tonetti porque pasó mejor las pruebas de corrección de código. También está instalado como alternativa local el [Qwen3-Coder-30B-A3B-Instruct-4bit](https://huggingface.co/mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit); la comparación medida en este Mac está en [Agentes locales para macOS](docs/AGENTES-LOCALES-MACOS.md).
+
+El calendario distingue anuncios oficiales de temporada y episodios emitidos. El widget Tone Usage localiza ChatGPT también en el disco de datos.

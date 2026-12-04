@@ -20,7 +20,7 @@ class DashboardEANTests(unittest.TestCase):
   with closing(sqlite3.connect(self.db)) as c, c:
    c.executescript('CREATE TABLE offers(source TEXT,payload TEXT,seen REAL,active INTEGER,price INTEGER); CREATE TABLE sources(name TEXT,ok INTEGER); CREATE TABLE published_notifications(body TEXT,created REAL); CREATE TABLE source_events(id INTEGER,name TEXT,level TEXT,detail TEXT,created REAL); INSERT INTO sources VALUES ("Test",1);')
    for model,price in [('slim_disc',60000),('ean:0711719021247',20000),('slim_disc',40000)]:c.execute('INSERT INTO offers VALUES (?,?,?,?,?)',('Test',json.dumps({'model':model,'title':'Producto','price':price,'source':'Test'}),1,1,price))
-  for name,value in [('PRICE_BOT_DB',self.db),('PRICE_BOT_CONFIG',self.config),('PRICE_BOT_LOG',Path(self.tmp.name)/'empty.log')]:
+  for name,value in [('PRICE_BOT_DB',self.db),('PRICE_BOT_CONFIG',self.config)]:
    p=patch.object(viewer,name,value);p.start();self.addCleanup(p.stop)
  def test_snapshot_group_and_numeric_sort(self):
   with patch.object(viewer,'_price_bot_policy',return_value=({'Test'},None)),patch.object(viewer,'tracked_products',return_value=[{'ean':'0711719021247','name':'EAN 0711719021247'}]):d=viewer.price_bot_snapshot()

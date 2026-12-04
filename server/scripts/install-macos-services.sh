@@ -74,6 +74,15 @@ render_plist "$PROJECT_ROOT/launchd/com.tone.emby-log-viewer.plist.template" \
   "$LAUNCH_AGENTS/com.tone.emby-log-viewer.plist"
 render_plist "$PROJECT_ROOT/launchd/com.tone.emby-log-alerts.plist.template" \
   "$LAUNCH_AGENTS/com.tone.emby-log-alerts.plist"
+render_plist "$PROJECT_ROOT/launchd/com.tone.bot-observer.plist.template" \
+  "$LAUNCH_AGENTS/com.tone.bot-observer.plist"
+
+OPENCODE_ENABLED=0
+if [ -x /opt/homebrew/bin/opencode ] && [ -f "$HOME/.config/opencode/service.json" ] && [ -f "$HOME/.omlx/settings.json" ]; then
+  render_plist "$PROJECT_ROOT/launchd/com.tone.opencode-agent.plist.template" \
+    "$LAUNCH_AGENTS/com.tone.opencode-agent.plist"
+  OPENCODE_ENABLED=1
+fi
 
 for label in \
   com.tone.emby-organizer \
@@ -84,13 +93,26 @@ do
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
 done
 
+launchctl bootout "gui/$(id -u)/com.tone.bot-observer" 2>/dev/null || true
+
+if [ "$OPENCODE_ENABLED" = 1 ]; then
+  launchctl bootout "gui/$(id -u)/com.tone.opencode-agent" 2>/dev/null || true
+fi
+
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.emby-organizer.plist"
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.telegram-download-bot.plist"
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.emby-log-viewer.plist"
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.emby-log-alerts.plist"
+launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.bot-observer.plist"
+if [ "$OPENCODE_ENABLED" = 1 ]; then
+  launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.opencode-agent.plist"
+fi
 
 echo "✅ Servicios instalados y arrancados."
 echo "   Organizer:  launchctl print gui/$(id -u)/com.tone.emby-organizer"
 echo "   Telegram:   launchctl print gui/$(id -u)/com.tone.telegram-download-bot"
 echo "   Log viewer: launchctl print gui/$(id -u)/com.tone.emby-log-viewer"
 echo "   Log alerts: launchctl print gui/$(id -u)/com.tone.emby-log-alerts"
+if [ "$OPENCODE_ENABLED" = 1 ]; then
+  echo "   OpenCode:   launchctl print gui/$(id -u)/com.tone.opencode-agent"
+fi

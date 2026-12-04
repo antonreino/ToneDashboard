@@ -244,8 +244,8 @@ try{
   }
   await page.locator('.phone-nav').getByRole('button',{name:'Más',exact:true}).click();
   await page.locator('#view-mas [data-phone-go="diagnostico"]').click();
-  await page.locator('#view-diagnostico [data-phone-go="logs"]').click();
-  await page.locator('#view-logs #organizer_out').waitFor({state:'visible'});
+  await page.locator('#view-diagnostico [data-phone-go="agentes"]').click();
+  await page.locator('#agentCards').getByRole('button',{name:/Tonetti/}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('Browser checks: responsive layouts, operations, forms, unique controls, preferences, offline warning; no JavaScript exceptions.');
 }finally{if(browser)await browser.close();server.kill();}

@@ -22,17 +22,44 @@ class OperationalHTTPTests(unittest.TestCase):
         try:
             conn.request(method,path,None if method in ('GET','HEAD') else body,h);r=conn.getresponse();return r.status,dict(r.getheaders()),r.read()
         finally:conn.close()
-    def test_tonetti_is_authenticated_and_origin_protected(self):
-        import tonetti
-        with patch.object(tonetti,'snapshot',return_value={'messages': [], 'local':True}), patch.object(tonetti,'start',return_value=({'accepted':True},202)) as start:
-            self.assertEqual(self.request('GET','/api/tonetti',Authorization='')[0],401)
-            status,headers,body=self.request('GET','/api/tonetti')
+    def test_agents_api_is_authenticated_and_mutations_are_origin_protected(self):
+        payload={'agents':[],'processes':[],'models':[],'opencode':{'available':False}}
+        with patch('agent_processes.snapshot',return_value=[]), patch('bot_observer.process_card',return_value={'id':'bot-observer'}), patch('bot_observer.snapshot',return_value={'running':True}), patch('agents.list_agents',return_value=[]), patch('opencode_bridge.models',return_value=[]), patch('opencode_bridge.health',return_value=False):
+            self.assertEqual(self.request('GET','/api/agents',Authorization='')[0],401)
+            status,headers,body=self.request('GET','/api/agents')
             self.assertEqual(status,200);self.assertEqual(headers['Cache-Control'],'no-store')
-            self.assertEqual(self.request('POST','/api/tonetti/chat',Origin='https://evil.test')[0],403)
-            self.assertEqual(self.request('POST','/api/tonetti/chat',b'not-json')[0],400)
+            self.assertEqual(json.loads(body)['agents'],payload['agents'])
+        with patch('agents.add_agent',return_value=({'agent':{'id':'revisor'}},201)) as add:
+            self.assertEqual(self.request('POST','/api/agents',b'{"name":"Revisor","model_id":"local-model"}',Origin='https://evil.test')[0],403)
+            add.assert_not_called()
+            self.assertEqual(self.request('POST','/api/agents',b'not-json')[0],400)
+            self.assertEqual(self.request('POST','/api/agents',b'{"name":"Revisor","model_id":"local-model"}')[0],201)
+            add.assert_called_once()
+
+    def test_agent_chat_is_size_bounded_and_origin_protected(self):
+        with patch('agents.start_chat',return_value=({'run_id':'a'*32,'status':'running'},202)) as start:
+            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',b'{"message":"hola"}',Origin='https://evil.test')[0],403)
             start.assert_not_called()
-            self.assertEqual(self.request('POST','/api/tonetti/chat',b'{"message":"hola"}')[0],202)
-            self.assertEqual(self.request('POST','/api/tonetti/chat',**{'Content-Length':'24001'})[0],400)
+            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',b'not-json')[0],400)
+            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',b'{"message":"hola"}')[0],202)
+            start.assert_called_once_with('tonetti',{'message':'hola'})
+            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',**{'Content-Length':'55001'})[0],400)
+
+    def test_agent_process_logs_bound_query_and_require_allowlisted_process(self):
+        import agent_processes
+        with patch.object(agent_processes, 'logs_for', return_value={'id': 'price-tracker', 'logs': []}) as logs:
+            self.assertEqual(self.request('GET', '/api/agents/processes/price-tracker?lines=bad', Authorization='')[0], 401)
+            self.assertEqual(self.request('GET', '/api/agents/processes/price-tracker?lines=bad')[0], 200)
+            logs.assert_called_once_with('price-tracker', 200)
+        with patch.object(agent_processes, 'logs_for', return_value=None):
+            self.assertEqual(self.request('GET', '/api/agents/processes/unknown')[0], 404)
+
+    def test_bot_observer_has_its_own_event_log_route(self):
+        with patch('bot_observer.logs_for', return_value={'id':'bot-observer','logs':[]} ) as logs:
+            status, _, body = self.request('GET', '/api/agents/processes/bot-observer?lines=25')
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)['id'], 'bot-observer')
+        logs.assert_called_once_with(25)
 
     def test_operations_need_auth_origin_and_bounded_object_body(self):
         with patch('operations.post',return_value=({'ok':True},202)) as post:
@@ -153,8 +180,6 @@ class OperationalHTTPTests(unittest.TestCase):
             self.assertEqual(code,200);self.assertEqual(headers['Content-Type'],'image/jpeg');self.assertTrue(body.startswith(b'\xff\xd8'))
             self.assertEqual(self.request('GET','/api/anime-calendar/covers/../subscription.json')[0],404)
 
-    def test_tonetti_storage_failure_is_reported_without_details(self):
-        import tonetti
-        with patch.object(tonetti,'snapshot',side_effect=RuntimeError('PRIVATE_INTERNAL_PATH')):
-            status,_,body=self.request('GET','/api/tonetti')
-        self.assertEqual(status,503);self.assertNotIn(b'PRIVATE_INTERNAL_PATH',body)
+    def test_old_conversation_and_general_logs_routes_are_removed(self):
+        for path in ['/api/tonetti','/api/tonetti/chat','/api/tonetti/conversations','/api/logs']:
+            self.assertEqual(self.request('GET',path)[0],404)

@@ -1,12 +1,20 @@
 # Tone Dashboard 1.2 · operación y recuperación
 
-La interfaz y las operaciones siguen compartidas por web, iOS y macOS. No se añaden servicios LaunchAgent. La versión pública se obtiene de `VERSION`, sin sufijo de compilación.
+La interfaz y las operaciones siguen compartidas por web, iOS y macOS. Centinela se instala como LaunchAgent independiente para seguir vigilando aunque se reinicie el Dashboard. La versión pública se obtiene de `VERSION`, sin sufijo de compilación.
 
 ## Datos y actualización
 
 Se mantienen las tablas y los historiales originales. Las tablas de órdenes, revisiones, reglas y actividad se crean de forma aditiva. El historial reciente tiene paginación por identificador y los trabajos activos se consultan independientemente del límite del historial.
 
 El actualizador legado `server/scripts/update_macos.py` ya impedía actualizaciones parciales dentro del monorepositorio; conserva esa protección. Actualizar desde la raíz, instalar `requirements.txt` y ejecutar `bash scripts/install-macos-services.sh`, con las transferencias terminadas. Los archivos `.env` no se sustituyen.
+
+## Centinela
+
+`com.tone.bot-observer` consulta cada minuto Organizer, Price Tracker, el bot de descargas, los avisos Emby y Entradas Madrid. Vigila estado de launchd y errores recientes en sus registros. Considera recientes las líneas fechadas en los últimos 15 minutos; así los errores históricos no dejan una alerta roja después de recuperarse el proceso. Al iniciar crea una referencia del estado existente, sin enviar una notificación de prueba. Avisa una vez por cada cambio a error y una vez al recuperarse. Si Telegram no entrega un aviso, queda en una cola privada y se reintenta con espera creciente, hasta 15 minutos entre intentos. Registra los últimos 100 cambios para verlos en Agentes.
+
+El observador no almacena mensajes ni líneas de logs en su historial. Escribe solo IDs de servicios, estados, marcas de tiempo y resultado del aviso en `~/Library/Application Support/ToneDashboard/bot-observer.json` con modo 0600. Para avisar usa `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` de `server/.env`, leídos al momento del envío; no se modifican las credenciales del bot de descargas. Tras renovar el token de este último, reinicia únicamente `com.tone.telegram-download-bot` para que ese servicio vuelva a leer su entorno.
+
+El bot de descargas mantiene un único proceso launchd y reintenta los cortes de `getUpdates` con espera progresiva (5 segundos hasta 5 minutos); ante HTTP 429 respeta `retry_after`. Registra una marca de conexión estable cada cinco minutos y al recuperar la conexión. Centinela borra el aviso de un corte de long polling cuando encuentra una marca de éxito posterior. Así, un reset de socket transitorio no aparece como una caída persistente si el bot ya se reconectó.
 
 ## Descargas
 

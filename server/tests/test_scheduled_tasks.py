@@ -40,13 +40,6 @@ class ScheduledTasksTests(unittest.TestCase):
     def codex(self):
         return [task for task in self.snapshot()["tasks"] if task["executor"] == "Codex"]
 
-    def test_tonetti_quality_can_run_manually_without_exposing_prompt(self):
-        self.automation("tonetti-revisi-n-diaria-de-calidad")
-        task = self.codex()[0]
-        self.assertTrue(task["can_run"])
-        self.assertIn("Tonetti", task["description"])
-        self.assertNotIn("NEVER_PUBLISH_THIS_PRIVATE_PROMPT", json.dumps(task))
-
     def test_outcome_explains_pending_console_and_preserves_history(self):
         logs = [tasks._event("2026-10-21T08:00:00Z", "partial", "Resultado: PARCIAL. Preparados, sin instalar.\nEstado: Despertada; gestor accesible.\nPendiente: Certificar transferencias y probar arranque.")]
         task = tasks._task("mantener-payloads-de-ps5", "PS5", "", "Codex", True, "Diario", logs, [], "", {"at": "2026-10-21T10:00:00Z", "message": "Revisión posterior"})

@@ -19,19 +19,13 @@ def diagnostics(services,price_db):
             'backups':state_db.get_runtime_state('backup_status')}
 
 
-TONETTI_DB=Path(__file__).resolve().parents[1]/'data'/'tonetti'/'chat.sqlite3'
-
 def backup_all(price_db):
     files=[]
-    for source in (state_db.DB_PATH,Path(price_db),TONETTI_DB):
+    for source in (state_db.DB_PATH,Path(price_db)):
         if source.is_file():
             target=backup_database(source,state_db.DB_PATH.parent/'backups'/source.stem)
             files.append({'database':source.name,'snapshot':target.name})
-    from tonetti_attachments import backup_files
-    attachments=backup_files(TONETTI_DB.parent,state_db.DB_PATH.parent/'backups'/'chat'/'attachments') if TONETTI_DB.is_file() else 0
-    from tonetti_context_backup import backup_context
-    curated=backup_context(TONETTI_DB.parent,state_db.DB_PATH.parent/'backups'/'chat'/'context') if TONETTI_DB.is_file() else {'files':[]}
-    value={'ok':True,'checked_at':state_db.utc_now(),'files':files,'attachment_files':attachments,'curated_context':curated}
+    value={'ok':True,'checked_at':state_db.utc_now(),'files':files}
     state_db.set_runtime_state('backup_status',value)
     return value
 

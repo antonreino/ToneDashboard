@@ -255,7 +255,7 @@ document.getElementById('inactiveProducts').addEventListener('click',async event
 });
 async function loadDeals(){
   const d=await dashboardJSON(`/api/deals?lines=${linesEl.value}`);
-  const status=document.getElementById('dealStatus'),ps5=document.getElementById('activeDealsPs5'),sw=document.getElementById('activeDealsSwitch'),history=document.getElementById('dealHistory'),events=document.getElementById('dealEvents'),log=document.getElementById('dealLog');
+  const status=document.getElementById('dealStatus'),ps5=document.getElementById('activeDealsPs5'),sw=document.getElementById('activeDealsSwitch'),history=document.getElementById('dealHistory'),events=document.getElementById('dealEvents');
   if(!d.available){
     status.textContent='Bot no disponible';
     const msg=`<div class="empty" style="grid-column:1/-1">${esc(d.error||'No se encuentra el bot de precios.')}</div>`;
@@ -263,7 +263,6 @@ async function loadDeals(){
     sw.innerHTML=msg;
     history.innerHTML='<div class="empty">Sin datos.</div>';
     events.innerHTML='<div class="empty">Sin datos.</div>';
-    log.textContent=d.log||'(sin log)';
     return;
   }
   const ps5Offers=d.active_offers.filter(o=>o.family==='ps5');
@@ -278,21 +277,9 @@ async function loadDeals(){
   sw.innerHTML=renderActiveDeals(switchOffers,'No hay ofertas activas de Switch Zelda.');
   history.innerHTML=table(d.history,[['Fecha',r=>formatHistoryDate(r.created_iso)],['Aviso',r=>esc(r.body)]]);
   events.innerHTML=table(d.events,[['Fecha',r=>formatHistoryDate(r.created_iso)],['Fuente',r=>esc(r.name)],['Estado',r=>`<span class="pill ${r.level==='error'?'bad':'ok'}">${esc(r.level==='error'?'Error':'Recuperada')}</span>`],['Detalle',r=>esc(r.detail)]]);
-  const near=log.scrollHeight-log.scrollTop-log.clientHeight<80;log.textContent=d.log||'(vacío)';if(near)log.scrollTop=log.scrollHeight;
 }
 
 
-async function loadLogs(){
-  const lines=linesEl.value;
-  const d=await dashboardJSON(`/api/logs?lines=${lines}`);
-  for(const [k,v] of Object.entries(d.logs)){
-    const el=document.getElementById(k);
-    if(!el)continue;
-    const near=el.scrollHeight-el.scrollTop-el.clientHeight<80;
-    el.textContent=v||'(vacío)';
-    if(near)el.scrollTop=el.scrollHeight;
-  }
-}
 const downloadForm=document.getElementById('downloadForm');
 downloadForm.addEventListener('submit',async e=>{
   e.preventDefault();
@@ -421,7 +408,7 @@ setInterval(()=>{if(!document.hidden&&(document.getElementById('view-amule').cla
 
 document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>navigateDashboard(tab.dataset.view)));
 const linesEl=document.getElementById('lines');
-linesEl.addEventListener('change',()=>{loadLogs();loadDeals();});
+linesEl.addEventListener('change',loadDeals);
 let refreshingWeb=false;
 async function refreshAll(){
   if(refreshingWeb)return;
@@ -429,7 +416,7 @@ async function refreshAll(){
   try{
     if(document.hidden)return;
     const tasks=[loadDashboard()];
-    if(document.getElementById('view-logs').classList.contains('active'))tasks.push(loadLogs());
+    if(document.getElementById('view-agentes')?.classList.contains('active')&&window.ToneAgents)tasks.push(window.ToneAgents.refresh());
     if(document.getElementById('view-proxmenux').classList.contains('active'))tasks.push(loadProxmenux());
     if(document.getElementById('view-chollos').classList.contains('active'))tasks.push(loadDeals());
     if(document.getElementById('view-amule').classList.contains('active')||['inicio','descargas'].some(v=>document.getElementById('view-'+v).classList.contains('active')))tasks.push(loadAmule());
@@ -461,8 +448,8 @@ function updatePhoneDownloadCount(){
   document.getElementById('phoneDownloadCount').textContent=String(phoneDirectCount+(phoneAmuleCount||0));
   document.getElementById('phoneDownloadHint').textContent=phoneAmuleCount==null?'Cola de enlaces':'Enlaces y aMule';
 }
-const phoneTitles={proxmenux:'ProxMenux',tonetti:'Tonetti',pokemon:'Adivina el Pokémon',inicio:'Inicio',descargas:'Descargas',amule:'aMule',chollos:'Chollos',mas:'Más',equipos:'Equipos',historial:'Historial',estadisticas:'Estadísticas',logs:'Logs',ajustes:'Preferencias',organizer:'Revisar archivos',calendario:'Calendario de anime',diagnostico:'Diagnóstico',tareas:'Tareas programadas'};
-function phoneGroup(view){return view==='amule'?'descargas':['tonetti','pokemon','equipos','historial','estadisticas','logs','ajustes','organizer','calendario','diagnostico','tareas','proxmenux'].includes(view)?'mas':view;}
+const phoneTitles={proxmenux:'ProxMenux',agentes:'Agentes',pokemon:'Adivina el Pokémon',inicio:'Inicio',descargas:'Descargas',amule:'aMule',chollos:'Chollos',mas:'Más',equipos:'Equipos',historial:'Historial',estadisticas:'Estadísticas',ajustes:'Preferencias',organizer:'Revisar archivos',calendario:'Calendario de anime',diagnostico:'Diagnóstico',tareas:'Tareas programadas'};
+function phoneGroup(view){return view==='amule'?'descargas':['agentes','pokemon','equipos','historial','estadisticas','ajustes','organizer','calendario','diagnostico','tareas','proxmenux'].includes(view)?'mas':view;}
 function updateNavigationSelection(view){
   const desktopTabs=[...document.querySelectorAll('[data-desktop-tab]')];
   const directDesktop=!phoneMedia.matches&&desktopTabs.some(button=>button.dataset.desktopTab===view);

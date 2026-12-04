@@ -31,10 +31,6 @@ _LABELS = {"ok": "Correcto", "partial": "Parcial", "error": "Error", "unknown": 
 
 # Curated descriptions explain intent without disclosing private instructions.
 _PROFILES = {
-    "tonetti-revisi-n-diaria-de-calidad": {
-        "description": "Comprueba las regresiones de Tonetti y dos respuestas locales rotativas. Revisa exactitud sin ejecutar propuestas ni modificar infraestructura; los lunes incluye el servidor completo.",
-        "requirements": ["Mac, Codex y Ollama disponibles", "Chat inactivo y memoria suficiente", "Revisión humana de las respuestas"],
-    },
     "anime-espa-a-estrenos-y-avisos": {
         "description": "Cada lunes revisa episodios en Japón, doblajes castellanos y próximas temporadas o películas de todos los animes seguidos. Completa portadas y avisa por Telegram solo de publicaciones confirmadas, sin repetir avisos.",
         "requirements": ["Mac y Codex disponibles", "Fuentes públicas accesibles"],
@@ -368,7 +364,7 @@ def _internal(database: Path, audit_root: Path) -> list[dict[str, Any]]:
     states = _runtime(database)
     result = []
     definitions = [
-        ("dashboard-backups", "Copias verificadas", "Crea copias consistentes de las bases del Dashboard, del tracker y de la memoria de Tonetti, comprueba su integridad y aplica la retención configurada. Conserva los datos y el historial.", "Cada 24 horas mientras el Dashboard está activo", "backup_status"),
+        ("dashboard-backups", "Copias verificadas", "Crea copias consistentes de las bases de datos del Dashboard y del tracker, comprueba su integridad y aplica la retención configurada.", "Cada 24 horas mientras el Dashboard está activo", "backup_status"),
         ("dashboard-amule-recovery", "Disponibilidad de aMule", "Comprueba aMule y lo abre si está ausente y la recuperación está habilitada. No termina procesos ni reinicia una instancia que ya está abierta.", "Cada 30 segundos; reintentos de apertura separados al menos 2 minutos", "amule_recovery"),
     ]
     for task_id, name, description, schedule, key in definitions:

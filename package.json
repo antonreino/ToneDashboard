@@ -2,7 +2,7 @@
   "name": "tone-dashboard-ui-checks",
   "private": true,
   "scripts": {
-    "test:browser": "node scripts/browser-check.mjs && node scripts/tonetti-browser-check.mjs"
+    "test:browser": "node scripts/browser-check.mjs && node scripts/agents-browser-check.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1"

@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from dotenv import load_dotenv
 
 APP_DIR = Path(__file__).resolve().parent.parent
+VERSION = (APP_DIR.parent / "VERSION").read_text(encoding="utf-8").strip()
 sys.path.insert(0, str(APP_DIR))
 sys.path.insert(0, str(APP_DIR.parent / 'workers' / 'price_tracker'))
 from state_db import (
@@ -35,15 +36,15 @@ from state_db import (
     recent_downloads,
     recent_history,
 )
-from runtime_support import tail_text, snapshots, BoundedHTTPServer
+from runtime_support import snapshots, BoundedHTTPServer
 from system_metrics import mac_system_snapshot
 from torrent_utils import save_torrent_bytes
 from download_security import validate_url, UnsafeDownload
 from request_security import allowed_mutation
+from web_assets import dashboard_html
 
 load_dotenv(APP_DIR / ".env")
 
-LOG_DIR = Path.home() / "Library" / "Logs"
 GAME_DOWNLOAD_DIR = Path(os.getenv("GAME_DOWNLOAD_DIR") or "/Volumes/Datos/Descargas").expanduser()
 TORRENT_DROP_DIR = Path(os.getenv("TORRENT_DROP_DIR") or str(Path.home() / "Downloads")).expanduser()
 TORRENT_UPLOAD_MAX_BYTES = int(os.getenv("TORRENT_UPLOAD_MAX_BYTES", str(10 * 1024 * 1024)))
@@ -52,58 +53,17 @@ DASHBOARD_USER = (os.getenv("DASHBOARD_USER") or "").strip()
 DASHBOARD_PASSWORD = (os.getenv("DASHBOARD_PASSWORD") or "").strip()
 PRICE_BOT_DIR = Path(os.getenv("PRICE_BOT_DIR") or str(APP_DIR.parent / "workers" / "price_tracker")).expanduser()
 PRICE_BOT_DB = PRICE_BOT_DIR / "data" / "prices.sqlite3"
-PRICE_BOT_LOG = PRICE_BOT_DIR / "logs" / "bot.log"
 PRICE_BOT_CONFIG = PRICE_BOT_DIR / "config.json"
 TELEGRAM_CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+HTML = dashboard_html()
 _DOWNLOAD_SPEED_SAMPLES = {}
 _DOWNLOAD_SPEED_LOCK = threading.Lock()
-LOGS = {
-    "organizer_out": LOG_DIR / "emby-organizer.out.log",
-    "organizer_err": LOG_DIR / "emby-organizer.err.log",
-    "telegram_out": LOG_DIR / "telegram-download-bot.out.log",
-    "telegram_err": LOG_DIR / "telegram-download-bot.err.log",
-    "ps5_out": PRICE_BOT_LOG,
-}
 SERVICES = {
     "organizer": "com.tone.emby-organizer",
     "telegram": "com.tone.telegram-download-bot",
     "viewer": "com.tone.emby-log-viewer",
     "alerts": "com.tone.emby-log-alerts",
 }
-
-LOG_TS_RE = re.compile(r"^(?P<date>\d{4}-\d{2}-\d{2}) (?P<time>\d{2}:\d{2}:\d{2})(?:,\d+)?(?P<rest>.*)$")
-
-from web_assets import dashboard_html, VERSION
-HTML = dashboard_html()
-
-
-
-
-def format_log_timestamps(text: str) -> str:
-    result = []
-    last_stamp = None
-    for line in text.splitlines():
-        match = LOG_TS_RE.match(line)
-        if match:
-            year, month, day = match.group("date").split("-")
-            last_stamp = f"{day}/{month}/{year} {match.group('time')}"
-            result.append(f"{last_stamp}{match.group('rest')}")
-        elif last_stamp and line.strip():
-            result.append(f"{last_stamp} | {line}")
-        else:
-            result.append(line)
-    return "\n".join(result)
-
-
-def tail(path: Path, lines: int) -> str:
-    if not path.exists():
-        return "(sin archivo de log)"
-    try:
-        raw = tail_text(path, lines).strip()
-        return format_log_timestamps(raw)
-    except Exception as exc:
-        return f"(error leyendo {path.name}: {exc})"
-
 
 def service_state(label: str) -> dict:
     if sys.platform != "darwin":
@@ -227,10 +187,9 @@ def _price_bot_policy() -> tuple[set[str] | None, float | None]:
         return None, None
 
 
-def price_bot_snapshot(log_lines: int = 300) -> dict:
-    log_text = tail(PRICE_BOT_LOG, log_lines)
+def price_bot_snapshot() -> dict:
     if not PRICE_BOT_DB.is_file():
-        return {"available": False, "error": f"No se encuentra la base de datos: {PRICE_BOT_DB}", "active_offers": [], "history": [], "events": [], "log": log_text}
+        return {"available": False, "error": f"No se encuentra la base de datos: {PRICE_BOT_DB}", "active_offers": [], "history": [], "events": []}
     conn = None
     try:
         conn = sqlite3.connect(PRICE_BOT_DB, timeout=2)
@@ -263,9 +222,9 @@ def price_bot_snapshot(log_lines: int = 300) -> dict:
                 product['name'] = match.get('title') or product['name']
         history = [{"body": _plain_telegram_html(r["body"]), "created_iso": _epoch_iso(r["created"])} for r in conn.execute("SELECT body,created FROM published_notifications ORDER BY created DESC LIMIT 120")]
         events = [{"name": r["name"], "level": r["level"], "detail": r["detail"], "created_iso": _epoch_iso(r["created"])} for r in conn.execute("SELECT name,level,detail,created FROM source_events ORDER BY id DESC LIMIT 100")]
-        return {"available": True, "products": products, "inactive_products": inactive_tracking(), "active_offers": active, "history": history, "events": events, "log": log_text}
+        return {"available": True, "products": products, "inactive_products": inactive_tracking(), "active_offers": active, "history": history, "events": events}
     except sqlite3.Error as exc:
-        return {"available": False, "error": f"No se pudo leer SQLite del bot de precios: {exc}", "active_offers": [], "history": [], "events": [], "log": log_text}
+        return {"available": False, "error": f"No se pudo leer SQLite del bot de precios: {exc}", "active_offers": [], "history": [], "events": []}
     finally:
         if conn is not None:
             conn.close()
@@ -369,24 +328,42 @@ class Handler(BaseHTTPRequestHandler):
         if not self._require_auth():
             return
         parsed = urlparse(self.path)
-        if parsed.path == '/api/tonetti':
-            from tonetti import snapshot
+        if parsed.path == '/api/agents':
+            import agent_processes, agents, bot_observer, opencode_bridge
             try:
-                query=parse_qs(parsed.query)
-                data,code=snapshot(int(query.get('conversation',['1'])[0]),int(query['before'][0]) if 'before' in query else None),200
-            except (ValueError,OverflowError):data,code={'error':'Conversación no válida'},400
-            except Exception:
-                data,code={'error':'No se pudo consultar la memoria de Tonetti; no borres la base y revisa el registro.'},503
-            self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8',code)
+                models = opencode_bridge.models()
+                opencode_ok = opencode_bridge.health()
+            except opencode_bridge.OpenCodeError:
+                models, opencode_ok = [], False
+            agent_rows = agents.list_agents(models)
+            if not opencode_ok:
+                for item in agent_rows:
+                    item.update(state='error', state_label='OpenCode no disponible')
+            observer_status = bot_observer.snapshot()
+            process_rows = agent_processes.snapshot()
+            process_rows.insert(0, bot_observer.process_card())
+            data = {'agents': agent_rows, 'processes': process_rows, 'observer': observer_status, 'models': models, 'opencode': {'available': opencode_ok}}
+            self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8')
             return
-        if parsed.path.startswith('/api/tonetti/attachment/'):
-            from tonetti import attachment
-            from urllib.parse import quote
+        match = re.fullmatch(r'/api/agents/runs/([a-f0-9]{32})', parsed.path)
+        if match:
+            import agents
+            data = agents.run_status(match.group(1))
+            self.send_bytes(json.dumps(data or {'error': 'Solicitud no encontrada'}, ensure_ascii=False).encode(), 'application/json; charset=utf-8', 200 if data else 404)
+            return
+        match = re.fullmatch(r'/api/agents/processes/([a-z0-9-]{1,48})', parsed.path)
+        if match:
+            import agent_processes
             try:
-                preview=parse_qs(parsed.query).get('preview')==['1']
-                row,path=attachment(parsed.path.removeprefix('/api/tonetti/attachment/'),preview)
-                self.send_bytes(path.read_bytes(),'image/jpeg' if preview else 'application/octet-stream',disposition='inline' if preview else "attachment; filename*=UTF-8''"+quote(row[0],safe=''))
-            except (ValueError,OSError):self.send_bytes(b'Not found','text/plain',404)
+                lines = int(parse_qs(parsed.query).get('lines', ['200'])[0])
+            except (ValueError, OverflowError):
+                lines = 200
+            if match.group(1) == 'bot-observer':
+                import bot_observer
+                data = bot_observer.logs_for(lines)
+            else:
+                data = agent_processes.logs_for(match.group(1), lines)
+            self.send_bytes(json.dumps(data or {'error': 'Proceso no encontrado'}, ensure_ascii=False).encode(), 'application/json; charset=utf-8', 200 if data else 404)
             return
         if parsed.path == '/api/scheduled-tasks':
             from scheduled_tasks import snapshot
@@ -449,29 +426,13 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/health":
             self.send_bytes(b"ok", "text/plain")
             return
-        if parsed.path == "/api/logs":
-            query = parse_qs(parsed.query)
-            try:
-                lines = int(query.get("lines", ["300"])[0])
-            except ValueError:
-                lines = 300
-            lines = max(10, min(lines, 2000))
-            body = json.dumps({"logs": {name: tail(path, lines) for name, path in LOGS.items()}}, ensure_ascii=False).encode("utf-8")
-            self.send_bytes(body, "application/json; charset=utf-8")
-            return
         if parsed.path == "/api/proxmenux/status":
             from proxmenux import snapshot as proxmenux_snapshot
             data = snapshots.get("proxmenux_status", 10, proxmenux_snapshot)
             self.send_bytes(json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             return
         if parsed.path == "/api/deals":
-            query = parse_qs(parsed.query)
-            try:
-                lines = int(query.get("lines", ["300"])[0])
-            except ValueError:
-                lines = 300
-            lines = max(10, min(lines, 2000))
-            data = price_bot_snapshot(lines)
+            data = price_bot_snapshot()
             self.send_bytes(json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             return
         if parsed.path in ('/api/downloads','/api/history'):
@@ -508,42 +469,42 @@ class Handler(BaseHTTPRequestHandler):
             self.send_bytes(b'{"error":"Origen no autorizado"}', 'application/json', 403)
             return
         parsed = urlparse(self.path)
-        if parsed.path in ('/api/tonetti/conversations','/api/tonetti/attachments'):
-            from tonetti import conversation,upload
-            try:
-                length=int(self.headers.get('Content-Length','0'))
-                maximum=11201000 if parsed.path.endswith('/attachments') else 1200
-                if not 0<length<=maximum:raise ValueError('Solicitud demasiado grande')
-                body=json.loads(self.rfile.read(length))
-                data,code=(upload(body) if parsed.path.endswith('/attachments') else conversation(body))
-            except (ValueError,TypeError,UnicodeError) as exc:data,code={'error':str(exc)[:200]},400
-            except Exception:data,code={'error':'No se pudo guardar. Consulta el estado antes de repetir.'},503
-            self.send_bytes(json.dumps(data,ensure_ascii=False).encode(),'application/json; charset=utf-8',code)
-            return
-        if parsed.path in ('/api/tonetti/task-plans','/api/tonetti/task-plans/execute','/api/tonetti/task-plans/status'):
-            import tonetti_tasks
-            try:
-                length=int(self.headers.get('Content-Length','0'))
-                if not 0<length<=256:raise ValueError('Solicitud no válida')
-                body=json.loads(self.rfile.read(length))
-                if parsed.path.endswith('/execute'):data,code=tonetti_tasks.execute(body,PRICE_BOT_DB)
-                elif parsed.path.endswith('/status'):data,code=tonetti_tasks.status(body)
-                else:data,code=tonetti_tasks.create(body)
-                snapshots.values.pop('scheduled_tasks',None)
-            except (ValueError,TypeError,UnicodeError) as exc:data,code={'error':str(exc)[:240]},400
-            except Exception:data,code={'error':'No se pudo consultar el plan; revisa los registros antes de repetir.'},503
-            self.send_bytes(json.dumps(data,ensure_ascii=False).encode(),'application/json; charset=utf-8',code)
-            return
-        if parsed.path == '/api/tonetti/chat':
-            from tonetti import start
+        if parsed.path == '/api/agents':
+            import agents
             try:
                 length = int(self.headers.get('Content-Length', '0'))
-                if not 0 < length <= 24000: raise ValueError('Solicitud demasiado grande')
-                data, code = start(json.loads(self.rfile.read(length)))
-            except (ValueError, TypeError, UnicodeError):
-                data, code = {'error': 'Mensaje no válido (máximo 4000 caracteres)'}, 400
+                if not 0 < length <= 4096: raise ValueError('Solicitud no válida')
+                data, code = agents.add_agent(json.loads(self.rfile.read(length)))
+            except (ValueError, TypeError, UnicodeError) as exc:
+                data, code = {'error': str(exc)[:200]}, 400
             except Exception:
-                data, code = {'error': 'No se pudo guardar el mensaje; consulta el historial antes de repetir'}, 503
+                data, code = {'error': 'No se pudo añadir el agente local'}, 503
+            self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8', code)
+            return
+        match = re.fullmatch(r'/api/agents/([a-z0-9-]{1,40})/chat', parsed.path)
+        if match:
+            import agents
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 55000: raise ValueError('Solicitud demasiado grande')
+                data, code = agents.start_chat(match.group(1), json.loads(self.rfile.read(length)))
+            except (ValueError, TypeError, UnicodeError) as exc:
+                data, code = {'error': str(exc)[:200]}, 400
+            except Exception:
+                data, code = {'error': 'No se pudo iniciar el agente local'}, 503
+            self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8', code)
+            return
+        match = re.fullmatch(r'/api/agents/runs/([a-f0-9]{32})/permission', parsed.path)
+        if match:
+            import agents
+            try:
+                length = int(self.headers.get('Content-Length', '0'))
+                if not 0 < length <= 2048: raise ValueError('Solicitud no válida')
+                data, code = agents.decide_permission(match.group(1), json.loads(self.rfile.read(length)))
+            except (ValueError, TypeError, UnicodeError) as exc:
+                data, code = {'error': str(exc)[:200]}, 400
+            except Exception:
+                data, code = {'error': 'No se pudo responder al permiso'}, 503
             self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8', code)
             return
         if parsed.path == '/api/scheduled-tasks/run':

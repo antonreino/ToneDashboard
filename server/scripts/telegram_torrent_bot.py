@@ -19,6 +19,7 @@ APP_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP_DIR))
 from runtime_support import tail_text
 from task_store import activity, pending_commands, finish_command, download_record
+from telegram_polling import retry_after_seconds
 from download_security import DownloadStopped, validate_url, open_public, close_public, download_public, UnsafeDownload
 from torrent_utils import is_torrent_file, safe_torrent_name, unique_target
 from state_db import (
@@ -703,6 +704,9 @@ def main():
     log("Cola de solicitudes del dashboard -> activa")
 
     offset = None
+    retry_delay = 5
+    last_health_log = 0.0
+    had_poll_error = False
     while True:
         try:
             params = {"timeout": 30}
@@ -710,6 +714,15 @@ def main():
                 params["offset"] = offset
 
             updates = tg("getUpdates", **params)
+            connected_at = time.monotonic()
+            if had_poll_error:
+                log("Conexión Telegram restablecida.")
+                last_health_log = connected_at
+            elif connected_at - last_health_log >= 300:
+                log("Conexión Telegram estable.")
+                last_health_log = connected_at
+            had_poll_error = False
+            retry_delay = 5
             for update in updates:
                 offset = update["update_id"] + 1
                 msg = update.get("message") or update.get("edited_message")
@@ -717,7 +730,10 @@ def main():
                     handle_message(msg)
         except Exception as exc:
             log(f"Error loop Telegram: {redact_secrets(str(exc))}")
-            time.sleep(5)
+            had_poll_error = True
+            delay = retry_after_seconds(exc, retry_delay)
+            time.sleep(delay)
+            retry_delay = min(300, max(5, retry_delay * 2))
 
 
 if __name__ == "__main__":

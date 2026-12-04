@@ -3,7 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const source = fs.readFileSync(path.join(__dirname,'../../web/dashboard.js'),'utf8');
-const script = source.slice(source.indexOf('function euroPrice('),source.indexOf('async function loadLogs(){'));
+const script = source.slice(source.indexOf('function euroPrice('),source.indexOf("const downloadForm=document.getElementById('downloadForm')"));
 const nodes = new Map();
 const get = id => {
   if(!nodes.has(id))nodes.set(id,{innerHTML:'',textContent:'',value:'300',scrollHeight:0,scrollTop:0,clientHeight:0,events:{},addEventListener(type,callback){this.events[type]=callback;}});

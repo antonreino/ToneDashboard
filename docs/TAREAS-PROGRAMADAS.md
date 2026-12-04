@@ -1,6 +1,6 @@
 # Tareas programadas
 
-La sección común web, macOS e iOS muestra el catálogo de automatizaciones de Codex y las tareas periódicas del propio Dashboard. El catálogo explica los resultados históricos. «Recargar informes» solo consulta los registros. «Ejecutar ahora» inicia una de las seis tareas autorizadas tras confirmación; no permite editar órdenes, horarios ni instrucciones desde el cliente.
+La sección común web, macOS e iOS muestra el catálogo de automatizaciones de Codex y las tareas periódicas del propio Dashboard. El catálogo explica los resultados históricos. «Recargar informes» solo consulta los registros. «Ejecutar ahora» inicia una tarea autorizada tras confirmación; no permite editar órdenes, horarios ni instrucciones desde el cliente.
 
 ## Qué se muestra
 
@@ -9,7 +9,6 @@ La sección común web, macOS e iOS muestra el catálogo de automatizaciones de 
 | Anime: revisión semanal y avisos | Lunes, 08:00 | Portadas, episodios japoneses, doblajes castellanos y próximas temporadas o películas; Telegram solo tras verificar publicaciones. |
 | Mantener payloads de PS5 | Diario, 10:00 | Versiones oficiales, compatibilidad, recuperación e informe Telegram. Puede despertar una consola emparejada; no ejecuta el jailbreak ni reinicia la consola. |
 | Mantenimiento semanal Proxmox y Emby | Lunes, 04:00 | Actualizaciones compatibles, copias y validaciones; aplaza reinicios con actividad y notifica siempre. |
-| Tonetti: revisión diaria de calidad | Diario, 06:30 | Regresiones y dos casos como máximo, con revisión semántica; no entrena pesos ni ejecuta propuestas. |
 | Copias verificadas | Cada 24 horas de actividad del Dashboard | Copias consistentes de las bases, comprobación de integridad y retención. |
 | Disponibilidad de aMule | Cada 30 segundos | Comprueba el proceso; si está ausente y la recuperación está habilitada, solicita abrirlo. Espera al menos 2 minutos entre intentos. |
 

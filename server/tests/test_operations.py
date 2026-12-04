@@ -71,18 +71,16 @@ class OperationalTests(unittest.TestCase):
         cache=SnapshotCache();load=Mock(return_value={'ok':True})
         self.assertEqual(cache.get('x',60,load),cache.get('x',60,load));load.assert_called_once()
 
-    def test_verified_backups_include_tonetti_memory(self):
+    def test_verified_backups_only_include_dashboard_and_price_data(self):
         import operations
-        memory=self.root/'chat.sqlite3'
-        with closing(sqlite3.connect(memory)) as conn, conn:
-            conn.execute('CREATE TABLE memories(value TEXT)')
-            conn.execute("INSERT INTO memories VALUES('Mirabel47123')")
-        with patch.object(operations,'TONETTI_DB',memory):
-            result=operations.backup_all(self.root/'absent-price.sqlite3')
-        self.assertTrue(any(item['database']=='chat.sqlite3' for item in result['files']))
-        copy=next((self.root/'backups'/'chat').glob('*.sqlite3'))
-        with closing(sqlite3.connect(copy)) as conn, conn:self.assertEqual(conn.execute('SELECT value FROM memories').fetchone()[0],'Mirabel47123')
-        self.assertEqual(copy.stat().st_mode&0o777,0o600)
+        state=self.root/'state.sqlite3';price=self.root/'prices.sqlite3'
+        for path in (state,price):
+            with closing(sqlite3.connect(path)) as conn, conn:conn.execute('CREATE TABLE sample(value TEXT)')
+        with patch.object(operations.state_db,'DB_PATH',state):
+            result=operations.backup_all(price)
+        self.assertEqual({item['database'] for item in result['files']},{'state.sqlite3','prices.sqlite3'})
+        self.assertNotIn('chat',json.dumps(result).lower())
+        self.assertFalse((self.root/'backups'/'chat').exists())
 
 
 
