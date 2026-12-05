@@ -15,24 +15,31 @@
   function placeResident(node, index, total, kind, status) {
     const count = Math.max(1, total);
     if (kind === 'agent') {
-      const spread = count === 1 ? 49 : 20 + (index * 60 / (count - 1));
       const working = status === 'working';
-      node.style.setProperty('--room-x', `${working ? 38 + (index % 3) * 13 : spread}%`);
-      node.style.setProperty('--room-y', `${working ? 78 + (index % 2) * 5 : 76 + (index % 3) * 5}%`);
-      node.style.setProperty('--wander-x', `${index % 2 ? -88 : 88}px`);
-      node.style.setProperty('--wander-y', `${index % 2 ? -7 : 7}px`);
+      const spread = count === 1 ? 30 : 18 + (index * 64 / (count - 1));
+      const x = working ? 47 + (index % 2) * 12 : spread;
+      const y = working ? 78 + (index % 2) * 3 : 80 + (index % 2) * 2;
+      node.style.setProperty('--room-x', `${x}%`);
+      node.style.setProperty('--room-y', `${y}%`);
+      node.style.setProperty('--room-mobile-x', `${count === 1 ? 27 : 17 + (index * 66 / (count - 1))}%`);
+      node.style.setProperty('--room-mobile-y', `${working ? 77 : 80}%`);
+      node.style.setProperty('--wander-x', `${index % 2 ? -58 : 58}px`);
+      node.style.setProperty('--wander-y', `${index % 2 ? -5 : 5}px`);
       node.style.setProperty('--wander-delay', `${-index * 1.7}s`);
       node.style.zIndex = String(10 + Math.round(parseFloat(node.style.getPropertyValue('--room-y')) || 0));
       if (status === 'ready' && index > 0 && index % 3 === 2) node.classList.add('agent-resident--resting');
       return;
     }
-    const column = index % 3;
-    const row = Math.floor(index / 3);
-    const remaining = count - row * 3;
-    const x = row && remaining === 2 ? 35 + column * 30 : 19 + column * 31;
+    const x = count === 1 ? 50 : 8 + (index * 84 / (count - 1));
+    const mobileColumn = index % 3;
+    const mobileRow = Math.floor(index / 3);
+    const mobileCount = Math.min(3, count - mobileRow * 3);
+    const mobileX = mobileCount === 1 ? 50 : 18 + (mobileColumn * 64 / (mobileCount - 1));
     node.style.setProperty('--room-x', `${x}%`);
-    node.style.setProperty('--room-y', `${row ? 88 : 75}%`);
-    node.style.setProperty('--wander-x', `${index % 2 ? -48 : 48}px`);
+    node.style.setProperty('--room-y', '81%');
+    node.style.setProperty('--room-mobile-x', `${mobileX}%`);
+    node.style.setProperty('--room-mobile-y', `${mobileRow ? 91 : 68}%`);
+    node.style.setProperty('--wander-x', `${index % 2 ? -14 : 14}px`);
     node.style.setProperty('--wander-delay', `${-index * 1.2}s`);
     node.style.zIndex = String(10 + Math.round(parseFloat(node.style.getPropertyValue('--room-y')) || 0));
   }
@@ -65,6 +72,7 @@
     const button = make('button', `process-resident process-resident--${process.state || 'error'}`);
     button.type = 'button';
     button.dataset.processId = process.id;
+    button.title = `${process.description || process.name} · Pulsa para ver los registros`;
     button.setAttribute('aria-label', `Abrir registros de ${process.name}, ${process.state_label}`);
     placeResident(button, index, total, 'process', process.state);
     const sprite = make('span', 'process-sprite');
@@ -78,7 +86,7 @@
     const emblem = make('span', 'process-emblem', process.id === 'bot-observer' ? '◉' : process.id === 'price-tracker' ? '¤' : process.id === 'emby-organizer' ? '▤' : '✧');
     emblem.setAttribute('aria-hidden', 'true');
     const copy = make('span', 'process-resident__copy');
-    copy.append(make('strong', '', process.name), make('small', '', process.description));
+    copy.append(make('strong', '', process.name));
     const badge = make('span', `process-state process-state--${process.state || 'error'}`);
     badge.append(make('i'), document.createTextNode(process.state_label || 'Revisar'));
     button.append(sprite, emblem, copy, badge);
