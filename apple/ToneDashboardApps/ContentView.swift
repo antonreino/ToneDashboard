@@ -117,7 +117,6 @@ struct ConnectionSettings: View {
     func webView(_ webView: WKWebView,decidePolicyFor action: WKNavigationAction,decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if action.shouldPerformDownload, DashboardOrigin.diagnosticBlob(url,sourceURL:action.sourceFrame.request.url ?? baseURL,baseURL:baseURL) { decisionHandler(.download); return }
-        if action.shouldPerformDownload, DashboardOrigin.chatAttachment(url,baseURL:baseURL), DashboardOrigin.trusted(action.sourceFrame.request.url ?? baseURL,baseURL:baseURL) { decisionHandler(.download);return }
         if DashboardOrigin.trusted(url,baseURL:baseURL) || url.absoluteString == "about:blank" { decisionHandler(.allow); return }
         // Embedded HTTPS frames receive no Dashboard authentication challenges.
         if action.targetFrame?.isMainFrame == false,
@@ -132,14 +131,12 @@ struct ConnectionSettings: View {
         decisionHandler(.cancel)
     }
     func webView(_ webView: WKWebView,decidePolicyFor response: WKNavigationResponse,decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if let url=response.response.url,DashboardOrigin.chatAttachment(url,baseURL:baseURL) { decisionHandler(.download) }
-        else { decisionHandler(.allow) }
+        decisionHandler(.allow)
     }
     func webView(_ webView: WKWebView,navigationResponse: WKNavigationResponse,didBecome download: WKDownload) { download.delegate = self }
     func webView(_ webView: WKWebView,navigationAction: WKNavigationAction,didBecome download: WKDownload) { download.delegate = self }
     func download(_ download: WKDownload,decideDestinationUsing response: URLResponse,suggestedFilename: String,completionHandler: @escaping (URL?) -> Void) {
-        let chat=response.url.map { DashboardOrigin.chatAttachment($0,baseURL:baseURL) } ?? false
-        guard suggestedFilename == "tone-diagnostic.json" || chat,
+        guard suggestedFilename == "tone-diagnostic.json",
               !suggestedFilename.isEmpty,suggestedFilename.count <= 160,
               suggestedFilename == (suggestedFilename as NSString).lastPathComponent,
               !suggestedFilename.contains("\\"),!suggestedFilename.unicodeScalars.contains(where:{ $0.value < 32 }) else { completionHandler(nil); return }
