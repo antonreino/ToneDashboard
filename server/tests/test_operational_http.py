@@ -23,27 +23,28 @@ class OperationalHTTPTests(unittest.TestCase):
             conn.request(method,path,None if method in ('GET','HEAD') else body,h);r=conn.getresponse();return r.status,dict(r.getheaders()),r.read()
         finally:conn.close()
     def test_agents_api_is_authenticated_and_mutations_are_origin_protected(self):
-        payload={'agents':[],'processes':[],'models':[],'opencode':{'available':False}}
-        with patch('agent_processes.snapshot',return_value=[]), patch('bot_observer.process_card',return_value={'id':'bot-observer'}), patch('bot_observer.snapshot',return_value={'running':True}), patch('agents.list_agents',return_value=[]), patch('opencode_bridge.models',return_value=[]), patch('opencode_bridge.health',return_value=False):
+        payload={'agents':[],'processes':[],'gateway':{'available':False}}
+        with patch('agent_processes.snapshot',return_value=[]), patch('bot_observer.process_card',return_value={'id':'bot-observer'}), patch('bot_observer.snapshot',return_value={'running':True}), patch('agents.list_agents',return_value=[]), patch('openclaw_bridge.health',return_value=False):
             self.assertEqual(self.request('GET','/api/agents',Authorization='')[0],401)
             status,headers,body=self.request('GET','/api/agents')
             self.assertEqual(status,200);self.assertEqual(headers['Cache-Control'],'no-store')
             self.assertEqual(json.loads(body)['agents'],payload['agents'])
         with patch('agents.add_agent',return_value=({'agent':{'id':'revisor'}},201)) as add:
-            self.assertEqual(self.request('POST','/api/agents',b'{"name":"Revisor","model_id":"local-model"}',Origin='https://evil.test')[0],403)
+            self.assertEqual(self.request('POST','/api/agents',b'{"name":"Revisor"}',Origin='https://evil.test')[0],403)
             add.assert_not_called()
             self.assertEqual(self.request('POST','/api/agents',b'not-json')[0],400)
-            self.assertEqual(self.request('POST','/api/agents',b'{"name":"Revisor","model_id":"local-model"}')[0],201)
+            self.assertEqual(self.request('POST','/api/agents',b'{"name":"Revisor"}')[0],201)
             add.assert_called_once()
 
     def test_agent_chat_is_size_bounded_and_origin_protected(self):
         with patch('agents.start_chat',return_value=({'run_id':'a'*32,'status':'running'},202)) as start:
-            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',b'{"message":"hola"}',Origin='https://evil.test')[0],403)
+            self.assertEqual(self.request('POST','/api/agents/main/chat',b'{"message":"hola"}',Origin='https://evil.test')[0],403)
             start.assert_not_called()
-            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',b'not-json')[0],400)
-            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',b'{"message":"hola"}')[0],202)
-            start.assert_called_once_with('tonetti',{'message':'hola'})
-            self.assertEqual(self.request('POST','/api/agents/tonetti/chat',**{'Content-Length':'55001'})[0],400)
+            self.assertEqual(self.request('POST','/api/agents/main/chat',b'not-json')[0],400)
+            body = b'{"message":"hola","history":[],"conversation_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+            self.assertEqual(self.request('POST','/api/agents/main/chat',body)[0],202)
+            start.assert_called_once_with('main',json.loads(body))
+            self.assertEqual(self.request('POST','/api/agents/main/chat',**{'Content-Length':'55001'})[0],400)
 
     def test_agent_process_logs_bound_query_and_require_allowlisted_process(self):
         import agent_processes

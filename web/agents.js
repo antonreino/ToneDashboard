@@ -1,7 +1,7 @@
 (() => {
   const root = document.getElementById('view-agentes');
   if (!root || !window.ToneAPI) return;
-  const state = {agents: [], processes: [], models: [], conversation: [], agent: null, runId: null, timer: null, busy: false};
+  const state = {agents: [], processes: [], conversation: [], conversationId: null, agent: null, runId: null, timer: null, busy: false};
   const byId = id => document.getElementById(id);
   const escapeSelector = value => CSS.escape(String(value));
 
@@ -16,31 +16,38 @@
     const count = Math.max(1, total);
     if (kind === 'agent') {
       const working = status === 'working';
-      const spread = count === 1 ? 30 : 18 + (index * 64 / (count - 1));
-      const x = working ? 47 + (index % 2) * 12 : spread;
-      const y = working ? 78 + (index % 2) * 3 : 80 + (index % 2) * 2;
+      const resting = status === 'ready' && index > 0 && index % 3 === 2;
+      const spread = count === 1 ? 31 : 17 + (index * 66 / (count - 1));
+      const x = working ? 48 + (index % 2) * 17 : resting ? 23 : spread;
+      const y = working ? 78 + (index % 2) * 3 : resting ? 82 : 77 + (index % 3) * 2;
       node.style.setProperty('--room-x', `${x}%`);
       node.style.setProperty('--room-y', `${y}%`);
-      node.style.setProperty('--room-mobile-x', `${count === 1 ? 27 : 17 + (index * 66 / (count - 1))}%`);
-      node.style.setProperty('--room-mobile-y', `${working ? 77 : 80}%`);
-      node.style.setProperty('--wander-x', `${index % 2 ? -58 : 58}px`);
-      node.style.setProperty('--wander-y', `${index % 2 ? -5 : 5}px`);
-      node.style.setProperty('--wander-delay', `${-index * 1.7}s`);
+      node.style.setProperty('--room-mobile-x', `${working ? 48 + (index % 2) * 24 : resting ? 25 : count === 1 ? 31 : 15 + (index * 70 / (count - 1))}%`);
+      node.style.setProperty('--room-mobile-y', `${working ? 77 : resting ? 82 : 76 + (index % 3) * 3}%`);
+      node.style.setProperty('--wander-x', `${index % 2 ? -78 : 78}px`);
+      node.style.setProperty('--wander-y', `${index % 2 ? -24 : 24}px`);
+      node.style.setProperty('--wander-delay', `${-index * 2.3}s`);
       node.style.zIndex = String(10 + Math.round(parseFloat(node.style.getPropertyValue('--room-y')) || 0));
-      if (status === 'ready' && index > 0 && index % 3 === 2) node.classList.add('agent-resident--resting');
+      if (resting) node.classList.add('agent-resident--resting');
       return;
     }
-    const x = count === 1 ? 50 : 8 + (index * 84 / (count - 1));
+    const desktopColumns = count > 4 ? 3 : Math.max(1, count);
+    const desktopRow = count > 4 ? Math.floor(index / desktopColumns) : 0;
+    const desktopColumn = count > 4 ? index % desktopColumns : index;
+    const desktopCount = count > 4 ? Math.min(desktopColumns, count - desktopRow * desktopColumns) : count;
+    const x = desktopCount === 1 ? 50 : (count > 4 ? 21 : 12) + (desktopColumn * (count > 4 ? 58 : 76) / (desktopCount - 1));
+    const y = (count > 4 ? 58 + desktopRow * 30 : 78 + (index % 2) * 4);
     const mobileColumn = index % 3;
     const mobileRow = Math.floor(index / 3);
     const mobileCount = Math.min(3, count - mobileRow * 3);
     const mobileX = mobileCount === 1 ? 50 : 18 + (mobileColumn * 64 / (mobileCount - 1));
     node.style.setProperty('--room-x', `${x}%`);
-    node.style.setProperty('--room-y', '81%');
+    node.style.setProperty('--room-y', `${y}%`);
     node.style.setProperty('--room-mobile-x', `${mobileX}%`);
-    node.style.setProperty('--room-mobile-y', `${mobileRow ? 91 : 68}%`);
-    node.style.setProperty('--wander-x', `${index % 2 ? -14 : 14}px`);
-    node.style.setProperty('--wander-delay', `${-index * 1.2}s`);
+    node.style.setProperty('--room-mobile-y', `${mobileRow ? 86 : 49}%`);
+    node.style.setProperty('--wander-x', `${index % 2 ? -42 : 42}px`);
+    node.style.setProperty('--wander-y', `${index % 2 ? -17 : 17}px`);
+    node.style.setProperty('--wander-delay', `${-index * 1.9}s`);
     node.style.zIndex = String(10 + Math.round(parseFloat(node.style.getPropertyValue('--room-y')) || 0));
   }
 
@@ -97,35 +104,23 @@
   function render(payload) {
     state.agents = Array.isArray(payload.agents) ? payload.agents : [];
     state.processes = Array.isArray(payload.processes) ? payload.processes : [];
-    state.models = Array.isArray(payload.models) ? payload.models : [];
     const agentTarget = byId('agentCards');
     const processTarget = byId('processCards');
-    agentTarget.replaceChildren(...(state.agents.length ? state.agents.map((agent, index) => agentCard(agent, index, state.agents.length)) : [make('p', 'room-empty', 'No hay agentes cargados. Comprueba OpenCode y el modelo local.') ]));
+    agentTarget.replaceChildren(...(state.agents.length ? state.agents.map((agent, index) => agentCard(agent, index, state.agents.length)) : [make('p', 'room-empty', 'No hay agentes registrados en OpenClaw.') ]));
     processTarget.replaceChildren(...(state.processes.length ? state.processes.map((process, index) => processCard(process, index, state.processes.length)) : [make('p', 'room-empty', 'No hay procesos configurados.') ]));
     const issues = state.processes.filter(item => item.state === 'error').length;
+    const warnings = state.processes.filter(item => item.state === 'warning').length;
     const health = byId('processHealth');
     health.classList.toggle('room-health--error', issues > 0);
-    health.replaceChildren(make('i'), document.createTextNode(issues ? `${issues} por revisar` : `${state.processes.length} en marcha`));
-    const selector = byId('agentAddModel');
-    const selected = selector.value;
-    selector.replaceChildren(...state.models.map(model => {
-      const option = document.createElement('option');
-      option.value = model.id;
-      option.textContent = model.name;
-      return option;
-    }));
-    if (state.models.some(model => model.id === selected)) selector.value = selected;
-    if (!state.models.length) {
-      const option = document.createElement('option'); option.value = ''; option.textContent = 'No hay modelos locales disponibles'; selector.append(option);
-    }
-    byId('agentAddForm').querySelector('button[type="submit"]').disabled = !state.models.length;
+    health.classList.toggle('room-health--warning', issues === 0 && warnings > 0);
+    health.replaceChildren(make('i'), document.createTextNode(issues ? `${issues} por revisar` : warnings ? `${warnings} con avisos` : `${state.processes.length} en marcha`));
   }
 
   async function refresh() {
     try {
       render(await ToneAPI.json('/api/agents'));
     } catch (error) {
-      byId('agentCards').replaceChildren(make('p', 'room-error', `No se pudo consultar OpenCode: ${error.message}`));
+      byId('agentCards').replaceChildren(make('p', 'room-error', `No se pudo consultar OpenClaw: ${error.message}`));
       byId('processCards').replaceChildren(make('p', 'room-error', `No se pudieron consultar los procesos: ${error.message}`));
       byId('processHealth').classList.add('room-health--error');
       byId('processHealth').replaceChildren(make('i'), document.createTextNode('Sin conexión'));
@@ -150,19 +145,19 @@
   }
 
   function idleLabel() {
-    return state.agent ? `${state.agent.model_name} · OpenCode · sesión temporal` : '';
+    return state.agent ? `${state.agent.model_name} · conversación en OpenClaw` : '';
   }
 
   function openChat(agent) {
     state.agent = agent;
     state.conversation = [];
+    state.conversationId = crypto.randomUUID().replaceAll('-', '');
     state.runId = null;
     state.busy = false;
     if (state.timer) clearTimeout(state.timer);
     byId('agentChatTitle').textContent = agent.name;
-    byId('agentChatModel').textContent = `${agent.model_name} · OpenCode · sesión temporal`;
-    byId('agentChatMessages').replaceChildren(make('p', 'agent-chat-empty', 'La conversación solo vive mientras esta ventana está abierta.'));
-    byId('agentPermission').hidden = true;
+    byId('agentChatModel').textContent = `${agent.model_name} · conversación en OpenClaw`;
+    byId('agentChatMessages').replaceChildren(make('p', 'agent-chat-empty', 'Conectado al Gateway local de OpenClaw.'));
     byId('agentChatInput').value = '';
     byId('agentChatSend').disabled = false;
     byId('agentChatInput').disabled = false;
@@ -175,18 +170,7 @@
     if (!state.runId) return;
     try {
       const result = await ToneAPI.json(`/api/agents/runs/${encodeURIComponent(state.runId)}`);
-      if (result.permission) {
-        const permission = result.permission;
-        byId('agentPermissionText').textContent = `${permission.title}${permission.description ? ` · ${permission.description}` : ''}`;
-        byId('agentPermissionCommand').textContent = [permission.command, ...(permission.patterns || [])].filter(Boolean).join('\n');
-        byId('agentPermissionApprove').dataset.permissionId = permission.id;
-        byId('agentPermissionReject').dataset.permissionId = permission.id;
-        byId('agentPermission').hidden = false;
-        setBusy(true, 'Esperando tu autorización');
-      } else {
-        byId('agentPermission').hidden = true;
-        setBusy(result.status === 'running' || result.status === 'approval', result.status === 'complete' ? '' : 'Tonetti está trabajando…');
-      }
+      setBusy(result.status === 'running', result.status === 'complete' ? '' : 'OpenClaw está trabajando…');
       if (result.status === 'complete') {
         appendMessage('assistant', result.reply || 'Listo.');
         state.conversation.push({role: 'assistant', content: result.reply || 'Listo.'});
@@ -220,11 +204,10 @@
     state.conversation.push({role: 'user', content: message});
     appendMessage('user', message);
     input.value = '';
-    setBusy(true, 'Conectando con OpenCode…');
+    setBusy(true, 'Conectando con OpenClaw…');
     try {
-      const run = await ToneAPI.json(`/api/agents/${encodeURIComponent(state.agent.id)}/chat`, {message, history});
+      const run = await ToneAPI.json(`/api/agents/${encodeURIComponent(state.agent.id)}/chat`, {message, history, conversation_id: state.conversationId});
       state.runId = run.run_id;
-      byId('agentPermission').hidden = true;
       pollRun();
       refresh();
     } catch (error) {
@@ -233,23 +216,9 @@
     }
   });
 
-  async function decidePermission(decision) {
-    const permissionId = byId(decision === 'once' ? 'agentPermissionApprove' : 'agentPermissionReject').dataset.permissionId;
-    const currentText = byId('agentPermissionCommand').textContent;
-    const permission = await ToneAPI.json(`/api/agents/runs/${encodeURIComponent(state.runId)}/permission`, {permission_id: permissionId, decision});
-    if (permission.ok) {
-      byId('agentPermission').hidden = true;
-      byId('agentPermissionCommand').textContent = '';
-      setBusy(true, decision === 'once' ? 'Autorizado una vez; esperando el resultado…' : `Permiso rechazado${currentText ? '' : '.'}`);
-      pollRun();
-    }
-  }
-  byId('agentPermissionApprove').addEventListener('click', () => decidePermission('once').catch(error => { byId('agentPermissionText').textContent = error.message; }));
-  byId('agentPermissionReject').addEventListener('click', () => decidePermission('reject').catch(error => { byId('agentPermissionText').textContent = error.message; }));
-
   async function showLogs(process) {
     byId('processLogTitle').textContent = process.name;
-    byId('processLogState').textContent = `${process.state_label} · launchd: ${process.service_state}${process.has_recent_error ? ' · se detectaron errores recientes' : ''}`;
+    byId('processLogState').textContent = `${process.state_label} · launchd: ${process.service_state}${process.has_recent_error ? ' · se detectaron errores recientes' : process.has_recent_warning ? ' · fallos parciales en fuentes; el bot sigue activo' : ''}`;
     byId('processLogContent').replaceChildren(make('p', 'muted', 'Leyendo registros…'));
     byId('processLogDialog').showModal();
     try {
@@ -273,7 +242,7 @@
     status.textContent = 'Añadiendo…';
     const form = event.currentTarget;
     try {
-      await ToneAPI.json('/api/agents', {name: byId('agentAddName').value.trim(), model_id: byId('agentAddModel').value});
+      await ToneAPI.json('/api/agents', {name: byId('agentAddName').value.trim()});
       byId('agentAddDialog').close();
       form.reset();
       await refresh();
@@ -284,17 +253,12 @@
     if (state.timer) clearTimeout(state.timer);
     state.timer = null;
     state.conversation = [];
+    state.conversationId = null;
     state.agent = null;
     state.runId = null;
     state.busy = false;
-    byId('agentChatMessages').replaceChildren(make('p', 'agent-chat-empty', 'La conversación solo vive mientras esta ventana está abierta.'));
-    byId('agentPermission').hidden = true;
+    byId('agentChatMessages').replaceChildren(make('p', 'agent-chat-empty', 'Conectado al Gateway local de OpenClaw.'));
   });
-  document.querySelectorAll('[data-agent-room]').forEach(tab => tab.addEventListener('click', () => {
-    document.querySelectorAll('[data-agent-room]').forEach(item => item.setAttribute('aria-selected', String(item === tab)));
-    root.dataset.activeRoom = tab.dataset.agentRoom;
-    root.scrollIntoView({block: 'start', behavior: 'smooth'});
-  }));
   refresh();
   setInterval(() => { if (!document.hidden && root.classList.contains('active')) refresh(); }, 20000);
   window.ToneAgents = Object.freeze({refresh});

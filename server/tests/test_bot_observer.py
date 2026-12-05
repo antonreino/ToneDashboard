@@ -15,9 +15,11 @@ def rows(states):
             "id": process_id,
             "name": bot_observer.agent_processes.PROCESSES[process_id]["name"],
             "state": state,
-            "state_label": "Revisar" if state == "error" else "En marcha",
+            "state_label": "Revisar" if state == "error" else "Avisos de tiendas" if state == "warning" else "En marcha",
             "service_state": "running",
+            "service_running": True,
             "has_recent_error": state == "error",
+            "has_recent_warning": state == "warning",
         }
         for process_id, state in all_states.items()
     ]
@@ -45,15 +47,59 @@ class BotObserverTests(unittest.TestCase):
             observer = bot_observer.BotObserver(Path(folder) / "observer.json", lambda: rows(states), send)
             observer.run_once()
             states["emby-organizer"] = "error"
-            observer.run_once()
-            observer.run_once()
-            states["emby-organizer"] = "running"
-            observer.run_once()
+            with patch.object(bot_observer.supervisor_agent, "review_and_repair", return_value={"diagnosis": "Error de prueba", "confidence": 1, "restart": {"attempted": False, "ok": False, "message": "No se recomendó reinicio."}}):
+                observer.run_once()
+                observer.run_once()
+                states["emby-organizer"] = "running"
+                observer.run_once()
             self.assertEqual(send.call_count, 2)
             self.assertIn("requiere revisión", send.call_args_list[0].args[0])
             self.assertIn("se ha recuperado", send.call_args_list[1].args[0])
             events = json.loads(observer.state_path.read_text())["events"]
             self.assertEqual([event["kind"] for event in events], ["baseline", "failure", "notified", "recovery", "notified"])
+
+    def test_price_tracker_source_warning_is_recorded_without_telegram_alert(self):
+        with tempfile.TemporaryDirectory() as folder:
+            states = {"price-tracker": "running"}
+            send = Mock(return_value="sent")
+            observer = bot_observer.BotObserver(Path(folder) / "observer.json", lambda: rows(states), send)
+            observer.run_once()
+            states["price-tracker"] = "warning"
+            review = {"action": "none", "severity": "warning", "diagnosis": "Fuente bloqueada; proceso activo.", "confidence": 0.95}
+            with patch.object(bot_observer.supervisor_agent, "diagnose", return_value=review) as diagnose:
+                result = observer.run_once()
+            self.assertEqual(result["issue_count"], 0)
+            state = json.loads(observer.state_path.read_text())
+            self.assertEqual(state["processes"]["price-tracker"]["state"], "warning")
+            self.assertIn("Fuente bloqueada", state["processes"]["price-tracker"]["diagnosis"])
+            self.assertEqual(send.call_count, 0)
+            self.assertEqual(state["events"][-1]["kind"], "warning")
+            diagnose.assert_called_once()
+            self.assertEqual(diagnose.call_args.args[0], "price-tracker")
+            self.assertTrue(diagnose.call_args.args[1]["has_recent_warning"])
+
+    def test_stopped_service_is_restarted_and_verified_without_false_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data = rows({})
+            send = Mock(return_value="sent")
+            observer = bot_observer.BotObserver(Path(folder) / "observer.json", lambda: data, send)
+            observer.run_once()
+            row = next(item for item in data if item["id"] == "price-tracker")
+            row.update(state="error", state_label="Revisar", service_state="detenido", service_running=False)
+            review = {
+                "diagnosis": "El bot estaba detenido.",
+                "confidence": 0.96,
+                "restart": {"attempted": True, "ok": True, "service_running": True, "message": "launchd confirma el arranque."},
+            }
+            with patch.object(bot_observer.supervisor_agent, "review_and_repair", return_value=review):
+                result = observer.run_once()
+            state = json.loads(observer.state_path.read_text())
+        self.assertEqual(state["processes"]["price-tracker"]["state"], "running")
+        self.assertEqual(state["processes"]["price-tracker"]["state_label"], "Reparado por Centinela")
+        self.assertEqual(result["issue_count"], 0)
+        self.assertIn("restart_history", state)
+        self.assertEqual(state["events"][-1]["kind"], "notified")
+        self.assertEqual(send.call_count, 1)
 
     def test_notification_failure_is_logged_without_credentials(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -61,7 +107,8 @@ class BotObserverTests(unittest.TestCase):
             observer = bot_observer.BotObserver(Path(folder) / "observer.json", lambda: rows(states), lambda _message: "http_401")
             observer.run_once()
             states["price-tracker"] = "error"
-            observer.run_once()
+            with patch.object(bot_observer.supervisor_agent, "review_and_repair", return_value={"diagnosis": "Error de prueba", "confidence": 1, "restart": {"attempted": False, "ok": False, "message": "No se recomendó reinicio."}}):
+                observer.run_once()
             logs = observer.logs_for(20)["logs"][0]["text"]
             self.assertIn("http_401", logs)
             self.assertNotIn("token", logs.lower())
@@ -77,8 +124,9 @@ class BotObserverTests(unittest.TestCase):
             with patch("bot_observer.time.time", side_effect=lambda: now[0]):
                 observer.run_once()
                 states["price-tracker"] = "error"
-                observer.run_once()
-                observer.run_once()
+                with patch.object(bot_observer.supervisor_agent, "review_and_repair", return_value={"diagnosis": "Error de prueba", "confidence": 1, "restart": {"attempted": False, "ok": False, "message": "No se recomendó reinicio."}}):
+                    observer.run_once()
+                    observer.run_once()
                 self.assertEqual(send.call_count, 1)
                 now[0] += 60
                 observer.run_once()

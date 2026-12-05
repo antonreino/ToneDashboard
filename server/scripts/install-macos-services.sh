@@ -16,6 +16,15 @@ fi
 
 mkdir -p "$LAUNCH_AGENTS" "$HOME/Library/Logs" "$(dirname "$VENV_DIR")"
 
+OPENCLAW_BIN="$HOME/.openclaw/bin/openclaw"
+if [ ! -x "$OPENCLAW_BIN" ]; then
+  OPENCLAW_BIN="$(command -v openclaw || true)"
+fi
+if [ -z "$OPENCLAW_BIN" ] || [ ! -x "$OPENCLAW_BIN" ]; then
+  echo "❌ OpenClaw no está instalado. Instálalo y autentica ChatGPT antes de instalar los agentes."
+  exit 1
+fi
+
 if [ ! -x "$PYTHON" ]; then
   echo "📦 Creando entorno virtual..."
   python3 -c 'import sys; assert sys.version_info >= (3, 12), "Se necesita Python 3.12 o posterior"'
@@ -76,13 +85,8 @@ render_plist "$PROJECT_ROOT/launchd/com.tone.emby-log-alerts.plist.template" \
   "$LAUNCH_AGENTS/com.tone.emby-log-alerts.plist"
 render_plist "$PROJECT_ROOT/launchd/com.tone.bot-observer.plist.template" \
   "$LAUNCH_AGENTS/com.tone.bot-observer.plist"
-
-OPENCODE_ENABLED=0
-if [ -x /opt/homebrew/bin/opencode ] && [ -f "$HOME/.config/opencode/service.json" ] && [ -f "$HOME/.omlx/settings.json" ]; then
-  render_plist "$PROJECT_ROOT/launchd/com.tone.opencode-agent.plist.template" \
-    "$LAUNCH_AGENTS/com.tone.opencode-agent.plist"
-  OPENCODE_ENABLED=1
-fi
+render_plist "$PROJECT_ROOT/launchd/com.tone.bot-observer-watchdog.plist.template" \
+  "$LAUNCH_AGENTS/com.tone.bot-observer-watchdog.plist"
 
 for label in \
   com.tone.emby-organizer \
@@ -94,25 +98,23 @@ do
 done
 
 launchctl bootout "gui/$(id -u)/com.tone.bot-observer" 2>/dev/null || true
-
-if [ "$OPENCODE_ENABLED" = 1 ]; then
-  launchctl bootout "gui/$(id -u)/com.tone.opencode-agent" 2>/dev/null || true
-fi
+launchctl bootout "gui/$(id -u)/com.tone.bot-observer-watchdog" 2>/dev/null || true
+launchctl bootout "gui/$(id -u)/com.tone.opencode-agent" 2>/dev/null || true
+rm -f "$LAUNCH_AGENTS/com.tone.opencode-agent.plist"
 
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.emby-organizer.plist"
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.telegram-download-bot.plist"
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.emby-log-viewer.plist"
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.emby-log-alerts.plist"
 launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.bot-observer.plist"
-if [ "$OPENCODE_ENABLED" = 1 ]; then
-  launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.opencode-agent.plist"
-fi
+launchctl bootstrap "gui/$(id -u)" "$LAUNCH_AGENTS/com.tone.bot-observer-watchdog.plist"
+"$OPENCLAW_BIN" gateway install
 
 echo "✅ Servicios instalados y arrancados."
 echo "   Organizer:  launchctl print gui/$(id -u)/com.tone.emby-organizer"
 echo "   Telegram:   launchctl print gui/$(id -u)/com.tone.telegram-download-bot"
 echo "   Log viewer: launchctl print gui/$(id -u)/com.tone.emby-log-viewer"
 echo "   Log alerts: launchctl print gui/$(id -u)/com.tone.emby-log-alerts"
-if [ "$OPENCODE_ENABLED" = 1 ]; then
-  echo "   OpenCode:   launchctl print gui/$(id -u)/com.tone.opencode-agent"
-fi
+echo "   Sentinel:   launchctl print gui/$(id -u)/com.tone.bot-observer"
+echo "   Watchdog:   launchctl print gui/$(id -u)/com.tone.bot-observer-watchdog"
+echo "   OpenClaw:   $OPENCLAW_BIN gateway status --deep"

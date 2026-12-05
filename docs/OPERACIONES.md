@@ -14,6 +14,8 @@ El actualizador legado `server/scripts/update_macos.py` ya impedía actualizacio
 
 El observador no almacena mensajes ni líneas de logs en su historial. Escribe solo IDs de servicios, estados, marcas de tiempo y resultado del aviso en `~/Library/Application Support/ToneDashboard/bot-observer.json` con modo 0600. Para avisar usa `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` de `server/.env`, leídos al momento del envío; no se modifican las credenciales del bot de descargas. Tras renovar el token de este último, reinicia únicamente `com.tone.telegram-download-bot` para que ese servicio vuelva a leer su entorno.
 
+`com.tone.bot-observer-watchdog` comprueba cada minuto que `checked_at` tenga menos de tres minutos y que la última revisión no registrara un error interno; al detectar una caída también consulta el estado de launchd para describirla. Envía por Telegram un único aviso al detectar la caída y otro al recuperarse; si Telegram no está disponible, conserva el aviso en una cola privada y reintenta. Este vigilante no depende del Dashboard ni reinicia o edita Centinela. Sus registros están en `~/Library/Logs/tone-bot-observer-watchdog.*.log`.
+
 El bot de descargas mantiene un único proceso launchd y reintenta los cortes de `getUpdates` con espera progresiva (5 segundos hasta 5 minutos); ante HTTP 429 respeta `retry_after`. Registra una marca de conexión estable cada cinco minutos y al recuperar la conexión. Centinela borra el aviso de un corte de long polling cuando encuentra una marca de éxito posterior. Así, un reset de socket transitorio no aparece como una caída persistente si el bot ya se reconectó.
 
 ## Descargas

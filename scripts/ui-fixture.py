@@ -23,13 +23,14 @@ SCHEDULED={'checked_at':'2026-10-21T12:00:00Z','summary':{'total':3,'active':3,'
 for task in SCHEDULED['tasks']:
     task['can_run']=True
     task['outcome']={'title':'Pasos pendientes' if task['status']=='partial' else 'Resultado de la revisión','reason':'Gestor accesible; actualizaciones preparadas.','console':'Despertada correctamente.','next_step':'Verificar transferencias antes de instalar.'}
-AGENTS={'agents':[{'id':'tonetti','name':'Tonetti','role':'Agente de código','model_name':'Qwen local','state':'ready','state_label':'Disponible'}],
+AGENTS={'agents':[{'id':'main','name':'Tonetti','role':'Agente de código','model_name':'ChatGPT · OpenClaw','state':'ready','state_label':'Disponible · OpenClaw'},
+                  {'id':'centinela','name':'Centinela','role':'Supervisor de servicios','model_name':'ChatGPT · OpenClaw','state':'ready','state_label':'Disponible · OpenClaw'}],
         'processes':[{'id':'bot-observer','name':'Centinela','description':'Observa bots y notifica cambios.','state':'running','state_label':'Vigilando','service_state':'en marcha','has_recent_error':False},
                     {'id':'emby-organizer','name':'Organizador Emby','description':'Clasifica descargas.','state':'running','state_label':'En marcha','service_state':'en marcha','has_recent_error':False},
-                    {'id':'price-tracker','name':'Price Tracker','description':'Busca y sigue ofertas.','state':'error','state_label':'Revisar','service_state':'detenido','has_recent_error':True}],
-        'observer':{'running':True,'state_label':'Vigilando','issue_count':1},
-        'models':[{'provider_id':'local','id':'Qwen3.8-27B-oQ4e-mtp','name':'Qwen local'},{'provider_id':'local','id':'Qwen3-Coder-30B-A3B-Instruct-4bit','name':'Qwen3 Coder'}],'opencode':{'available':True}}
-RUN={'status':'complete','reply':'La respuesta del agente local está lista.','permission':None}
+                    {'id':'price-tracker','name':'Price Tracker','description':'Busca y sigue ofertas.','state':'warning','state_label':'Avisos de tiendas','service_state':'en marcha','has_recent_error':False,'has_recent_warning':True}],
+        'observer':{'running':True,'state_label':'Vigilando','issue_count':0},
+        'gateway':{'available':True}}
+RUN={'status':'complete','reply':'La respuesta del agente OpenClaw está lista.'}
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
@@ -37,21 +38,19 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/agents':data[path]=AGENTS
         if path=='/api/agents/runs/'+'a'*32:data[path]=RUN
         if path=='/api/agents/processes/price-tracker':data[path]={'id':'price-tracker','name':'Price Tracker','logs':[{'label':'Actividad','text':'[línea con credencial omitida]\nError temporal de prueba.'}]}
-        if path=='/api/agents/processes/bot-observer':data[path]={'id':'bot-observer','name':'Centinela','logs':[{'label':'Cambios observados','text':'Vigilancia iniciada: 5 bots; 1 requiere revisión.'}]}
+        if path=='/api/agents/processes/bot-observer':data[path]={'id':'bot-observer','name':'Centinela','logs':[{'label':'Cambios observados','text':'Vigilancia iniciada: 5 procesos; 0 requieren revisión.'}]}
         body=dashboard_html().encode() if path=='/' else json.dumps(data.get(path,{'error':'Fixture route not found'})).encode()
         self.send_response(200 if path=='/' or path in data else 404);self.send_header('Content-Type','text/html; charset=utf-8' if path=='/' else 'application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
     def do_POST(self):
         path=urlsplit(self.path).path
-        if path in ['/api/agents','/api/agents/tonetti/chat','/api/agents/runs/'+'a'*32+'/permission']:
+        if path in ['/api/agents','/api/agents/main/chat']:
             length=int(self.headers.get('Content-Length','0'));body=json.loads(self.rfile.read(length) or b'{}')
             if path=='/api/agents':
-                AGENTS['agents'].append({'id':'revisor','name':body['name'],'role':'Agente de código','model_name':'Qwen local','state':'ready','state_label':'Disponible'});result={'agent':AGENTS['agents'][-1]};status=201
-            elif path.endswith('/chat'):
-                assert body['history']==[] and body['message']=='Revisa una función pequeña.'
-                RUN.update(status='approval',reply='',permission={'id':'perm-test','title':'Ejecutar pruebas','description':'OpenCode solicita aprobación','command':'python3 -m unittest','patterns':[]});result={'run_id':'a'*32,'status':'running'};status=202
+                AGENTS['agents'].append({'id':'revisor','name':body['name'],'role':'Agente OpenClaw','model_name':'ChatGPT · OpenClaw','state':'ready','state_label':'Disponible · OpenClaw'});result={'agent':AGENTS['agents'][-1]};status=201
             else:
-                assert body=={'permission_id':'perm-test','decision':'once'}
-                RUN.update(status='complete',reply='He revisado la función y las pruebas pasan.',permission=None);result={'ok':True};status=200
+                assert body['history']==[] and body['message']=='Revisa una función pequeña.'
+                assert len(body['conversation_id']) == 32
+                result={'run_id':'a'*32,'status':'running'};status=202
             raw=json.dumps(result).encode();self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw);return
         # Other mutations are refused: visual QA must never start downloads or change services.
         self.send_response(405);self.send_header('Content-Length','0');self.end_headers()

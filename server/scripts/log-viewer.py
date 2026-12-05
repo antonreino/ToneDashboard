@@ -329,20 +329,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         parsed = urlparse(self.path)
         if parsed.path == '/api/agents':
-            import agent_processes, agents, bot_observer, opencode_bridge
+            import agent_processes, agents, bot_observer, openclaw_bridge
             try:
-                models = opencode_bridge.models()
-                opencode_ok = opencode_bridge.health()
-            except opencode_bridge.OpenCodeError:
-                models, opencode_ok = [], False
-            agent_rows = agents.list_agents(models)
-            if not opencode_ok:
+                gateway_ok = openclaw_bridge.health()
+            except openclaw_bridge.OpenClawError:
+                gateway_ok = False
+            agent_rows = agents.list_agents()
+            if not gateway_ok:
                 for item in agent_rows:
-                    item.update(state='error', state_label='OpenCode no disponible')
+                    item.update(state='error', state_label='OpenClaw no disponible')
             observer_status = bot_observer.snapshot()
             process_rows = agent_processes.snapshot()
             process_rows.insert(0, bot_observer.process_card())
-            data = {'agents': agent_rows, 'processes': process_rows, 'observer': observer_status, 'models': models, 'opencode': {'available': opencode_ok}}
+            data = {'agents': agent_rows, 'processes': process_rows, 'observer': observer_status, 'gateway': {'available': gateway_ok}}
             self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8')
             return
         match = re.fullmatch(r'/api/agents/runs/([a-f0-9]{32})', parsed.path)
@@ -492,19 +491,6 @@ class Handler(BaseHTTPRequestHandler):
                 data, code = {'error': str(exc)[:200]}, 400
             except Exception:
                 data, code = {'error': 'No se pudo iniciar el agente local'}, 503
-            self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8', code)
-            return
-        match = re.fullmatch(r'/api/agents/runs/([a-f0-9]{32})/permission', parsed.path)
-        if match:
-            import agents
-            try:
-                length = int(self.headers.get('Content-Length', '0'))
-                if not 0 < length <= 2048: raise ValueError('Solicitud no válida')
-                data, code = agents.decide_permission(match.group(1), json.loads(self.rfile.read(length)))
-            except (ValueError, TypeError, UnicodeError) as exc:
-                data, code = {'error': str(exc)[:200]}, 400
-            except Exception:
-                data, code = {'error': 'No se pudo responder al permiso'}, 503
             self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8', code)
             return
         if parsed.path == '/api/scheduled-tasks/run':

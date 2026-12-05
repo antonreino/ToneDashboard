@@ -17,6 +17,7 @@ from typing import Any, Callable
 from dotenv import dotenv_values
 
 import agent_processes
+import supervisor_agent
 
 
 APP_DIR = Path(__file__).resolve().parent
@@ -25,6 +26,7 @@ STATE_PATH = Path.home() / "Library" / "Application Support" / "ToneDashboard" /
 OBSERVER_LABEL = "com.tone.bot-observer"
 POLL_SECONDS = 60
 STALE_AFTER_SECONDS = 180
+AUTO_RESTART_COOLDOWN_SECONDS = 30 * 60
 MAX_EVENTS = 100
 logger = logging.getLogger("tone.bot_observer")
 
@@ -53,6 +55,10 @@ def _load_state(path: Path) -> dict[str, Any]:
                 and item.get("process_id") in agent_processes.PROCESSES
                 and isinstance(item.get("message"), str)
             ] if isinstance(value.get("pending_notifications", []), list) else [],
+            "restart_history": {
+                process_id: timestamp for process_id, timestamp in (value.get("restart_history") or {}).items()
+                if process_id in supervisor_agent.RESTARTABLE and isinstance(timestamp, (int, float)) and timestamp > 0
+            } if isinstance(value.get("restart_history", {}), dict) else {},
         }
     except (OSError, json.JSONDecodeError):
         return {"processes": {}, "events": []}
@@ -102,7 +108,7 @@ def _safe_process_state(row: dict[str, Any]) -> dict[str, Any]:
     spec = agent_processes.PROCESSES.get(process_id)
     if spec is None:
         raise ValueError("Unknown observed process")
-    state = row.get("state") if row.get("state") in {"running", "error"} else "error"
+    state = row.get("state") if row.get("state") in {"running", "warning", "error"} else "error"
     service_state = str(row.get("service_state") or "desconocido")[:80]
     return {
         "id": process_id,
@@ -110,7 +116,9 @@ def _safe_process_state(row: dict[str, Any]) -> dict[str, Any]:
         "state": state,
         "state_label": str(row.get("state_label") or "Revisar")[:100],
         "service_state": service_state,
+        "service_running": bool(row.get("service_running")),
         "has_recent_error": bool(row.get("has_recent_error")),
+        "has_recent_warning": bool(row.get("has_recent_warning")),
     }
 
 
@@ -148,9 +156,50 @@ class BotObserver:
                 "state": "error",
                 "state_label": "Sin datos",
                 "service_state": "sin respuesta",
+                "service_running": False,
                 "has_recent_error": True,
             }
         now = _now()
+        with self._lock:
+            previous_snapshot = dict(self._state.get("processes") or {})
+            restart_history = dict(self._state.get("restart_history") or {})
+        first_check = not previous_snapshot
+        for process_id, row in current.items():
+            previous_row = previous_snapshot.get(process_id)
+            previous_state = previous_row.get("state") if isinstance(previous_row, dict) else None
+            if first_check:
+                continue
+            if row["state"] == "warning" and previous_state != "warning":
+                try:
+                    review = supervisor_agent.diagnose(process_id, row)
+                except Exception:
+                    review = {"diagnosis": "Centinela no pudo consultar OpenClaw; el aviso queda registrado sin reinicio.", "confidence": 0.0}
+                row["diagnosis"] = review.get("diagnosis", "Centinela no obtuvo un diagnóstico.")
+                row["diagnosis_confidence"] = review.get("confidence", 0.0)
+                continue
+            if row["state"] != "error" or previous_state == "error":
+                continue
+            last_restart = float(restart_history.get(process_id, 0))
+            allow_restart = time.time() - last_restart >= AUTO_RESTART_COOLDOWN_SECONDS
+            try:
+                review = supervisor_agent.review_and_repair(process_id, row, allow_restart=allow_restart)
+            except Exception:
+                review = {
+                    "diagnosis": "Centinela no pudo completar el diagnóstico; no se ejecutó ninguna acción automática.",
+                    "confidence": 0.0,
+                    "restart": {"attempted": False, "ok": False, "message": "Requiere revisión manual."},
+                }
+            row["diagnosis"] = review.get("diagnosis", "Centinela no obtuvo un diagnóstico.")
+            row["diagnosis_confidence"] = review.get("confidence", 0.0)
+            row["remediation"] = review.get("restart", {})
+            if row["remediation"].get("attempted"):
+                restart_history[process_id] = time.time()
+            if row["remediation"].get("ok") and row["remediation"].get("service_running"):
+                row["state"] = "warning" if row["has_recent_warning"] else "running"
+                row["state_label"] = "Avisos de tiendas" if row["state"] == "warning" else "Reparado por Centinela"
+                row["service_state"] = "en marcha"
+                row["service_running"] = True
+
         with self._lock:
             previous = self._state.get("processes") or {}
             first_check = not previous
@@ -164,28 +213,72 @@ class BotObserver:
             else:
                 for process_id, row in current.items():
                     old = previous.get(process_id)
+                    remediation = row.get("remediation") or {}
+                    remediation_notification_queued = False
+                    if remediation.get("attempted"):
+                        diagnosis = str(row.get("diagnosis") or "")[:400]
+                        message = f"Centinela (OpenClaw): {diagnosis} Acción: {remediation.get('message', 'reinicio revisado')}"
+                        self._record(self._state, {
+                            "kind": "remediation" if remediation.get("ok") else "remediation-failed",
+                            "process_id": process_id,
+                            "process_name": row["name"],
+                            "message": message,
+                        })
+                        is_recovery = bool(remediation.get("ok") and row["state"] != "error")
+                        self._state.setdefault("pending_notifications", []).append({
+                            "id": uuid.uuid4().hex,
+                            "kind": "recovery" if is_recovery else "failure",
+                            "process_id": process_id,
+                            "message": (
+                                f"✅ Centinela (OpenClaw): {row['name']} quedó reparado. {diagnosis} {remediation.get('message', '')}"
+                                if is_recovery else
+                                f"⚠️ Centinela (OpenClaw): no pudo confirmar la reparación de {row['name']}. {diagnosis} {remediation.get('message', '')}"
+                            )[:900],
+                            "attempts": 0,
+                            "next_attempt_at": 0,
+                        })
+                        remediation_notification_queued = True
                     if not isinstance(old, dict) or old.get("state") == row["state"]:
                         continue
-                    kind = "failure" if row["state"] == "error" else "recovery"
+                    if row["state"] == "error":
+                        kind = "failure"
+                    elif row["state"] == "warning":
+                        kind = "warning"
+                    else:
+                        kind = "recovery"
                     self._record(self._state, {
                         "kind": kind,
                         "process_id": process_id,
                         "process_name": row["name"],
-                        "message": f"{row['name']}: {row['state_label']} (launchd: {row['service_state']}).",
-                    })
-                    self._state.setdefault("pending_notifications", []).append({
-                        "id": uuid.uuid4().hex,
-                        "kind": kind,
-                        "process_id": process_id,
                         "message": (
-                            f"⚠️ Centinela ToneDashboard: {row['name']} requiere revisión. Abre Agentes para consultar su registro."
-                            if kind == "failure"
-                            else f"✅ Centinela ToneDashboard: {row['name']} se ha recuperado. Abre Agentes para consultar su registro."
-                        ),
-                        "attempts": 0,
-                        "next_attempt_at": 0,
+                            f"{row['name']}: {row['state_label']} (launchd: {row['service_state']}). "
+                            f"Centinela (OpenClaw): {row.get('diagnosis', '')} "
+                            f"{(row.get('remediation') or {}).get('message', '')}"
+                        )[:900],
                     })
-            self._state.update({"checked_at": now, "processes": current, "last_error": ""})
+                    should_notify = (kind == "failure" or (kind == "recovery" and old.get("state") == "error")) and not remediation_notification_queued
+                    if should_notify:
+                        self._state.setdefault("pending_notifications", []).append({
+                            "id": uuid.uuid4().hex,
+                            "kind": kind,
+                            "process_id": process_id,
+                            "message": (
+                                (
+                                    f"⚠️ Centinela (OpenClaw): {row['name']} requiere revisión. "
+                                    f"{row.get('diagnosis', '')} "
+                                    f"{(row.get('remediation') or {}).get('message', '')}"
+                                )[:900]
+                                if kind == "failure"
+                                else (
+                                    f"✅ Centinela (OpenClaw): {row['name']} se ha recuperado. "
+                                    f"{row.get('diagnosis', '')} "
+                                    f"{(row.get('remediation') or {}).get('message', 'El servicio volvió a estar en marcha.')}"
+                                )[:900]
+                            ),
+                            "attempts": 0,
+                            "next_attempt_at": 0,
+                        })
+            self._state.update({"checked_at": now, "processes": current, "restart_history": restart_history, "last_error": ""})
             self._persist()
 
         now_epoch = time.time()
