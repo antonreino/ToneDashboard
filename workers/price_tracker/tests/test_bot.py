@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ps5bot.app import command_reply, load_config, collect
+from ps5bot.app import command_reply, load_config, collect, telegram_poll_retry_delay, telegram_conflict_hint
 from ps5bot.models import Offer, cents, classify, canonical
 from ps5bot.parsers import parse_page, ParseError
 from ps5bot.network import FetchError, Telegram, retry_seconds
@@ -13,6 +13,19 @@ from ps5bot.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = load_config(ROOT / 'config.json')
+
+
+class TelegramPollingTests(unittest.TestCase):
+    def test_command_polling_uses_bounded_exponential_backoff(self):
+        self.assertEqual([telegram_poll_retry_delay(n) for n in range(1, 8)], [5, 10, 20, 40, 80, 160, 300])
+
+    def test_command_polling_respects_retry_after(self):
+        self.assertEqual(telegram_poll_retry_delay(1, 45), 45)
+        self.assertEqual(telegram_poll_retry_delay(4, 'invalid'), 40)
+
+    def test_conflict_hint_only_appears_for_http_409(self):
+        self.assertIn('otro proceso', telegram_conflict_hint(FetchError('Telegram HTTP 409')))
+        self.assertEqual(telegram_conflict_hint(FetchError('Telegram: fallo de conexión/respuesta')), '')
 
 
 class ClassificationTests(unittest.TestCase):

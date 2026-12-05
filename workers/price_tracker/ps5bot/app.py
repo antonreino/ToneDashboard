@@ -18,6 +18,24 @@ from .products import list_products, product_sources, configured_sources
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = logging.getLogger('ps5bot')
+
+
+def telegram_poll_retry_delay(failures, retry_after=0):
+    """Back off command polling during outages while honoring Telegram's Retry-After."""
+    failures = max(1, int(failures))
+    exponential = min(300, 5 * 2 ** min(failures - 1, 6))
+    try:
+        server_delay = max(0, int(float(retry_after or 0)))
+    except (TypeError, ValueError, OverflowError):
+        server_delay = 0
+    return max(exponential, server_delay)
+
+
+def telegram_conflict_hint(error):
+    """Mention competing pollers only for an actual HTTP 409 response."""
+    if 'HTTP 409' in str(error):
+        return ' Revisa si otro proceso o webhook usa este bot.'
+    return ''
 DOMAINS = {
     'amazon': 'amazon.es', 'fnac': 'fnac.es', 'mediamarkt': 'mediamarkt.es',
     'pccomponentes': 'pccomponentes.com', 'idealo': 'idealo.es', 'chollometro': 'chollometro.com',
@@ -282,9 +300,11 @@ def command_reply(message, username, allowed, store, cfg):
 
 def commands(api, store, cfg, allowed, username, stop):
     offset = int(store.get_meta('telegram_offset'))
+    poll_failures = 0
     while not stop.is_set():
         try:
             updates = api.call('getUpdates', {'offset': offset, 'timeout': 20, 'allowed_updates': ['message']}, timeout=25)
+            poll_failures = 0
             for update in updates:
                 message = update.get('message', {})
                 reply = command_reply(message, username, allowed, store, cfg)
@@ -293,11 +313,15 @@ def commands(api, store, cfg, allowed, username, stop):
                 offset = update['update_id'] + 1
                 store.set_meta('telegram_offset', offset)
         except FetchError as exc:
-            LOG.warning('%s; si HTTP 409, hay otro proceso/webhook usando este bot.', exc)
-            stop.wait(max(5, exc.retry_after))
+            poll_failures += 1
+            delay = telegram_poll_retry_delay(poll_failures, exc.retry_after)
+            LOG.warning('%s%s; reintento de comandos en %s s.', exc, telegram_conflict_hint(exc), delay)
+            stop.wait(delay)
         except Exception as exc:
-            LOG.error('Error en comandos: %s', type(exc).__name__)
-            stop.wait(5)
+            poll_failures += 1
+            delay = telegram_poll_retry_delay(poll_failures)
+            LOG.error('Error en comandos: %s; reintento en %s s.', type(exc).__name__, delay)
+            stop.wait(delay)
 
 
 def notifications(api, store, stop):
@@ -313,7 +337,7 @@ def notifications(api, store, stop):
         except FetchError as exc:
             delay = max(exc.retry_after, min(1800, 5 * 2 ** min(row['attempts'], 9)))
             store.retry(row['id'], delay)
-            LOG.warning('%s; notificación retenida en cola.', exc)
+            LOG.warning('%s%s; notificación retenida en cola.', exc, telegram_conflict_hint(exc))
             stop.wait(max(1, exc.retry_after))
 
 
