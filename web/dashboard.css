@@ -564,6 +564,7 @@ td .button { min-height: 40px; margin: 2px 0; padding: 9px 12px; font-size: 12px
 .agent-resident__copy strong,.process-resident__copy strong { overflow:hidden; color:#fff4d8; font:700 11px/1.2 Georgia,'Times New Roman',serif; text-overflow:ellipsis; white-space:nowrap; }
 .agent-resident__copy small,.process-resident__copy small { overflow:hidden; color:#e4d3b4; font-size:9px; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
 .agent-state,.process-state { display:inline-flex; align-items:center; justify-content:center; gap:5px; width:max-content; max-width:100%; margin:0 auto; padding:3px 6px; border:1px solid #e2ca8b77; border-radius:3px; color:#d5e5bb; background:#203126e8; font-size:8px; line-height:1.2; white-space:nowrap; }
+.agent-state { position:absolute; top:-18px; left:50%; margin:0; transform:translateX(-50%); }
 .agent-state i,.process-state i,.room-health i { width:6px; height:6px; flex:none; border-radius:50%; background:#93ce88; box-shadow:0 0 8px #93ce8888; }
 .agent-state--working i { animation:agent-pulse .9s steps(2,end) infinite; }
 .agent-state--error,.process-state--error { color:#ffd0c2; background:#6b292b; }
