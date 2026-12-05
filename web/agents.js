@@ -12,11 +12,37 @@
     return node;
   }
 
-  function agentCard(agent) {
+  function placeResident(node, index, total, kind, status) {
+    const count = Math.max(1, total);
+    if (kind === 'agent') {
+      const spread = count === 1 ? 49 : 20 + (index * 60 / (count - 1));
+      const working = status === 'working';
+      node.style.setProperty('--room-x', `${working ? 38 + (index % 3) * 13 : spread}%`);
+      node.style.setProperty('--room-y', `${working ? 78 + (index % 2) * 5 : 76 + (index % 3) * 5}%`);
+      node.style.setProperty('--wander-x', `${index % 2 ? -88 : 88}px`);
+      node.style.setProperty('--wander-y', `${index % 2 ? -7 : 7}px`);
+      node.style.setProperty('--wander-delay', `${-index * 1.7}s`);
+      node.style.zIndex = String(10 + Math.round(parseFloat(node.style.getPropertyValue('--room-y')) || 0));
+      if (status === 'ready' && index > 0 && index % 3 === 2) node.classList.add('agent-resident--resting');
+      return;
+    }
+    const column = index % 3;
+    const row = Math.floor(index / 3);
+    const remaining = count - row * 3;
+    const x = row && remaining === 2 ? 35 + column * 30 : 19 + column * 31;
+    node.style.setProperty('--room-x', `${x}%`);
+    node.style.setProperty('--room-y', `${row ? 88 : 75}%`);
+    node.style.setProperty('--wander-x', `${index % 2 ? -48 : 48}px`);
+    node.style.setProperty('--wander-delay', `${-index * 1.2}s`);
+    node.style.zIndex = String(10 + Math.round(parseFloat(node.style.getPropertyValue('--room-y')) || 0));
+  }
+
+  function agentCard(agent, index, total) {
     const button = make('button', `agent-resident agent-resident--${agent.state || 'error'}`);
     button.type = 'button';
     button.dataset.agentId = agent.id;
     button.setAttribute('aria-label', `Abrir chat con ${agent.name}, ${agent.state_label}`);
+    placeResident(button, index, total, 'agent', agent.state);
     const sprite = make('span', 'agent-sprite');
     sprite.setAttribute('aria-hidden', 'true');
     const person = make('span', 'agent-sprite__person');
@@ -35,11 +61,12 @@
     return button;
   }
 
-  function processCard(process) {
+  function processCard(process, index, total) {
     const button = make('button', `process-resident process-resident--${process.state || 'error'}`);
     button.type = 'button';
     button.dataset.processId = process.id;
     button.setAttribute('aria-label', `Abrir registros de ${process.name}, ${process.state_label}`);
+    placeResident(button, index, total, 'process', process.state);
     const sprite = make('span', 'process-sprite');
     sprite.setAttribute('aria-hidden', 'true');
     const person = make('span', 'agent-sprite__person');
@@ -65,8 +92,8 @@
     state.models = Array.isArray(payload.models) ? payload.models : [];
     const agentTarget = byId('agentCards');
     const processTarget = byId('processCards');
-    agentTarget.replaceChildren(...(state.agents.length ? state.agents.map(agentCard) : [make('p', 'room-empty', 'No hay agentes cargados. Comprueba OpenCode y el modelo local.') ]));
-    processTarget.replaceChildren(...(state.processes.length ? state.processes.map(processCard) : [make('p', 'room-empty', 'No hay procesos configurados.') ]));
+    agentTarget.replaceChildren(...(state.agents.length ? state.agents.map((agent, index) => agentCard(agent, index, state.agents.length)) : [make('p', 'room-empty', 'No hay agentes cargados. Comprueba OpenCode y el modelo local.') ]));
+    processTarget.replaceChildren(...(state.processes.length ? state.processes.map((process, index) => processCard(process, index, state.processes.length)) : [make('p', 'room-empty', 'No hay procesos configurados.') ]));
     const issues = state.processes.filter(item => item.state === 'error').length;
     const health = byId('processHealth');
     health.classList.toggle('room-health--error', issues > 0);

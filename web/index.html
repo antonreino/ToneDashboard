@@ -160,13 +160,84 @@
     <div class="agent-room-switch" role="tablist" aria-label="Habitaciones"><button type="button" role="tab" aria-selected="true" data-agent-room="common">Sala común</button><button type="button" role="tab" aria-selected="false" data-agent-room="operations">Operaciones</button></div>
     <div class="agent-rooms">
       <section id="agentCommonRoom" class="agent-room common-room" aria-labelledby="commonRoomTitle">
-        <div class="common-room__set" aria-hidden="true"><div class="common-room__window"><i></i><i></i><i></i><i></i></div><div class="common-room__fireplace"><span></span><i></i><i></i><i></i></div><div class="common-room__candle candle-one"></div><div class="common-room__candle candle-two"></div><div class="common-room__rug"></div></div>
-        <header class="agent-room__header"><div><span class="eyebrow">SALA COMÚN · GRYFFINDOR</span><h3 id="commonRoomTitle">La sala de los agentes</h3><p>Pequeños residentes recorren la sala; cuando trabajan, encienden su ordenador.</p></div><button id="agentAddOpen" class="button" type="button">＋ Añadir agente</button></header>
+        <div class="common-room__set" aria-hidden="true">
+          <svg class="pixel-room-art" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">
+            <defs>
+              <linearGradient id="gryff-wall" x2="0" y2="1"><stop stop-color="#512d32"/><stop offset="1" stop-color="#30232b"/></linearGradient>
+              <linearGradient id="gryff-floor" x2="0" y2="1"><stop stop-color="#93633e"/><stop offset="1" stop-color="#422a25"/></linearGradient>
+              <linearGradient id="fire-glow" x2="0" y2="1"><stop stop-color="#ffe295"/><stop offset=".45" stop-color="#ed8840"/><stop offset="1" stop-color="#982f2f"/></linearGradient>
+              <pattern id="wall-blocks" width="96" height="50" patternUnits="userSpaceOnUse"><path d="M0 49.5H96M48 0V24M0 25H96M18 25V49" fill="none" stroke="#d5a45c" stroke-opacity=".16" stroke-width="3"/></pattern>
+              <pattern id="floor-boards" width="120" height="34" patternUnits="userSpaceOnUse"><path d="M0 33.5H120M34 0V34M94 0V34" fill="none" stroke="#2b1d1b" stroke-opacity=".47" stroke-width="3"/><path d="M0 3H120" stroke="#f0c275" stroke-opacity=".13" stroke-width="2"/></pattern>
+              <clipPath id="gryff-floor-clip"><polygon points="0,380 600,248 1200,380 1200,640 0,640"/></clipPath>
+            </defs>
+            <rect width="1200" height="420" fill="url(#gryff-wall)"/>
+            <rect width="1200" height="420" fill="url(#wall-blocks)"/>
+            <path d="M0 34H1200M0 368H1200" stroke="#271d23" stroke-width="28"/><path d="M0 48H1200M0 352H1200" stroke="#b1804c" stroke-width="6"/>
+            <g transform="translate(320 142)">
+              <path d="M0 0H142V170L71 207 0 170Z" fill="#d5ad61" stroke="#382126" stroke-width="9"/>
+              <path d="M13 13H129V162L71 192 13 162Z" fill="#8b303c" stroke="#f2d18a" stroke-width="5"/>
+              <path d="M45 138V69H63V48H88V67H105V96H91V119H75V141Z" fill="#edc773"/>
+              <path d="M60 74H72V83H60ZM84 74H96V83H84ZM68 103H88V112H68ZM37 91H53V102H37ZM94 116H110V125H94Z" fill="#f0d892"/>
+              <path d="M66 51 76 31 88 50" fill="#f3d991"/><text x="71" y="229" text-anchor="middle" fill="#f4d88b" font-family="Georgia,serif" font-size="17" letter-spacing="3">GRYFFINDOR</text>
+            </g>
+            <g transform="translate(475 66)">
+              <path d="M0 164V90C0 31 47 0 112 0s112 31 112 90v74Z" fill="#24191d" stroke="#9b7044" stroke-width="13"/>
+              <path d="M22 154V91C22 48 59 22 112 22s90 26 90 69v63Z" fill="#131820"/>
+              <path d="M112 24V154M24 91H200" stroke="#a77a4a" stroke-width="8"/>
+              <path d="M37 67H188V88H37ZM50 38H175V59H50Z" fill="#263a48" opacity=".8"/>
+              <rect x="72" y="104" width="83" height="76" fill="#2a1c1c" stroke="#b68c59" stroke-width="9"/>
+              <path d="M81 171V139L98 117 113 141 127 113 145 142V171Z" fill="url(#fire-glow)" class="pixel-flame"/>
+              <path d="M55 183H173V196H55ZM43 198H188V211H43Z" fill="#aa7743"/>
+            </g>
+            <g transform="translate(798 57)">
+              <path d="M0 117V55C0 20 34 0 75 0s75 20 75 55v62Z" fill="#1f1b22" stroke="#977247" stroke-width="10"/>
+              <rect x="14" y="40" width="122" height="65" fill="#26394b"/><path d="M75 41V105M15 72H135" stroke="#b68a50" stroke-width="8"/>
+              <path d="M31 85H57V104H31ZM96 49H119V68H96Z" fill="#e6d39a" opacity=".65"/><path d="M0 117H150V130H0Z" fill="#a77a4b"/>
+            </g>
+            <g transform="translate(28 278)">
+              <rect width="178" height="102" fill="#352321" stroke="#a67848" stroke-width="8"/>
+              <path d="M0 31H178M59 0V102M119 0V102" stroke="#c09157" stroke-width="7"/>
+              <g fill="#d0b078"><rect x="13" y="16" width="30" height="14"/><rect x="78" y="16" width="27" height="14"/><rect x="135" y="16" width="28" height="14"/><rect x="14" y="49" width="40" height="15"/><rect x="72" y="49" width="40" height="15"/><rect x="128" y="49" width="38" height="15"/><rect x="17" y="81" width="34" height="13"/><rect x="78" y="81" width="35" height="13"/></g>
+              <path d="M-10 103H190V115H-10Z" fill="#523221"/>
+            </g>
+            <polygon points="0,380 600,248 1200,380 1200,640 0,640" fill="url(#gryff-floor)"/>
+            <g clip-path="url(#gryff-floor-clip)"><rect y="260" width="1200" height="380" fill="url(#floor-boards)"/><path d="M0 435 600 305 1200 435M0 510 600 380 1200 510M0 585 600 455 1200 585" fill="none" stroke="#241a19" stroke-opacity=".65" stroke-width="5"/></g>
+            <polygon points="600,363 890,472 600,588 310,472" fill="#692d3b" stroke="#d2a35c" stroke-width="8"/><polygon points="600,388 832,472 600,560 368,472" fill="#7d3944" stroke="#e1bd76" stroke-width="4"/><path d="M600 399 793 472 600 545 407 472Z" fill="none" stroke="#dcb867" stroke-width="5"/>
+            <g transform="translate(230 408)">
+              <path d="M0 47H230V107H0Z" fill="#56252f" stroke="#25191b" stroke-width="10"/><path d="M14 5H83V79H14ZM146 5H216V79H146Z" fill="#78323c" stroke="#2b1c20" stroke-width="10"/><path d="M14 73H216V98H14Z" fill="#ad6554"/><path d="M22 106V130M205 106V130" stroke="#392321" stroke-width="14"/>
+            </g>
+            <g transform="translate(740 405)">
+              <path d="M0 47H230V107H0Z" fill="#56252f" stroke="#25191b" stroke-width="10"/><path d="M14 5H83V79H14ZM146 5H216V79H146Z" fill="#78323c" stroke="#2b1c20" stroke-width="10"/><path d="M14 73H216V98H14Z" fill="#ad6554"/><path d="M22 106V130M205 106V130" stroke="#392321" stroke-width="14"/>
+            </g>
+            <g transform="translate(474 439)">
+              <path d="M0 17 126 0 250 18 123 40Z" fill="#b57c42" stroke="#35231e" stroke-width="8"/><path d="M18 19V70M228 19V70M124 38V86" stroke="#523322" stroke-width="13"/><path d="M64 6 92 3 98 18 70 21ZM153 11 183 14 178 28 148 25Z" fill="#e2d38a"/>
+            </g>
+            <path d="M0 377H1200" stroke="#1c171d" stroke-width="15"/><rect x="0" y="375" width="1200" height="13" fill="#b4834c"/>
+          </svg>
+        </div>
+        <header class="agent-room__header"><div><span class="eyebrow">SALA COMÚN · GRYFFINDOR</span><h3 id="commonRoomTitle">La sala común</h3><p>Pincha a Tonetti para hablar. Cuando trabaja, se sienta frente al ordenador.</p></div><button id="agentAddOpen" class="button" type="button">＋ Añadir agente</button></header>
         <div id="agentCards" class="agent-residents" aria-label="Agentes disponibles" aria-live="polite"><p class="muted">Abriendo la sala…</p></div>
       </section>
       <section id="agentOperationsRoom" class="agent-room operations-room" aria-labelledby="operationsRoomTitle">
-        <div class="operations-room__set" aria-hidden="true"><div class="operations-room__shelf"></div><div class="operations-room__lantern"></div><div class="operations-room__map"></div></div>
-        <header class="agent-room__header"><div><span class="eyebrow">ALA CONTIGUA</span><h3 id="operationsRoomTitle">Sala de operaciones</h3><p>Servicios activos y sus señales. Abre cualquiera para consultar los registros.</p></div><span id="processHealth" class="room-health"><i></i> Comprobando</span></header>
+        <div class="operations-room__set" aria-hidden="true">
+          <svg class="pixel-room-art" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">
+            <defs>
+              <linearGradient id="ops-wall" x2="0" y2="1"><stop stop-color="#293d3a"/><stop offset="1" stop-color="#202c2b"/></linearGradient>
+              <linearGradient id="ops-floor" x2="0" y2="1"><stop stop-color="#6c684e"/><stop offset="1" stop-color="#34332d"/></linearGradient>
+              <pattern id="ops-blocks" width="96" height="50" patternUnits="userSpaceOnUse"><path d="M0 49.5H96M48 0V24M0 25H96M18 25V49" fill="none" stroke="#c6a765" stroke-opacity=".14" stroke-width="3"/></pattern>
+              <pattern id="ops-tiles" width="128" height="38" patternUnits="userSpaceOnUse"><path d="M0 37.5H128M42 0V38M104 0V38" fill="none" stroke="#151d1c" stroke-opacity=".6" stroke-width="4"/></pattern>
+              <clipPath id="ops-floor-clip"><polygon points="0,380 600,248 1200,380 1200,640 0,640"/></clipPath>
+            </defs>
+            <rect width="1200" height="420" fill="url(#ops-wall)"/><rect width="1200" height="420" fill="url(#ops-blocks)"/><path d="M0 34H1200M0 368H1200" stroke="#17201e" stroke-width="28"/><path d="M0 48H1200M0 352H1200" stroke="#9a8050" stroke-width="6"/>
+            <g transform="translate(80 100)"><rect width="290" height="182" fill="#1b2525" stroke="#b0915a" stroke-width="9"/><path d="M18 20H272V143H18Z" fill="#243335"/><path d="M38 116 84 77 124 98 173 47 222 70 254 37" fill="none" stroke="#8ed19c" stroke-width="8"/><path d="M39 42H115M39 59H89" stroke="#e2c47e" stroke-width="6"/><g fill="#b7d99b"><rect x="42" y="130" width="17" height="13"/><rect x="72" y="117" width="17" height="26"/><rect x="102" y="104" width="17" height="39"/><rect x="132" y="89" width="17" height="54"/></g><path d="M112 183H180V202H112ZM85 202H210V215H85Z" fill="#8c7049"/></g>
+            <g transform="translate(874 86)"><path d="M0 0H242V206H0Z" fill="#22302f" stroke="#a98c54" stroke-width="9"/><path d="M16 45H226M16 95H226M16 145H226" stroke="#a98c54" stroke-width="8"/><g fill="#bd9b5b"><rect x="27" y="16" width="38" height="25"/><rect x="78" y="17" width="25" height="24"/><rect x="121" y="13" width="42" height="28"/><rect x="177" y="18" width="35" height="22"/><rect x="30" y="63" width="34" height="24"/><rect x="84" y="62" width="43" height="26"/><rect x="145" y="62" width="24" height="26"/><rect x="185" y="63" width="30" height="24"/></g><path d="M-8 207H250V221H-8Z" fill="#745e3d"/></g>
+            <polygon points="0,380 600,248 1200,380 1200,640 0,640" fill="url(#ops-floor)"/><g clip-path="url(#ops-floor-clip)"><rect y="260" width="1200" height="380" fill="url(#ops-tiles)"/><path d="M0 435 600 305 1200 435M0 510 600 380 1200 510M0 585 600 455 1200 585" fill="none" stroke="#17201f" stroke-opacity=".65" stroke-width="5"/></g>
+            <polygon points="600,363 890,472 600,588 310,472" fill="#394a40" stroke="#c9a868" stroke-width="8"/><polygon points="600,388 832,472 600,560 368,472" fill="#465b4b" stroke="#d6bc7e" stroke-width="4"/>
+            <g transform="translate(250 408)"><path d="M0 18 125 0 250 18 125 39Z" fill="#b18a50" stroke="#26312a" stroke-width="8"/><path d="M15 20V75M235 20V75M125 38V90" stroke="#524833" stroke-width="13"/><path d="M68 8H105V20H68ZM150 11H190V24H150Z" fill="#93bf95"/></g>
+            <g transform="translate(682 407)"><path d="M0 18 125 0 250 18 125 39Z" fill="#b18a50" stroke="#26312a" stroke-width="8"/><path d="M15 20V75M235 20V75M125 38V90" stroke="#524833" stroke-width="13"/><path d="M68 8H105V20H68ZM150 11H190V24H150Z" fill="#93bf95"/></g>
+          </svg>
+        </div>
+        <header class="agent-room__header"><div><span class="eyebrow">ALA CONTIGUA · SCRIPTS</span><h3 id="operationsRoomTitle">Sala de operaciones</h3><p>Cada personaje representa un servicio. Pulsa uno para consultar sus registros.</p></div><span id="processHealth" class="room-health"><i></i> Comprobando</span></header>
         <div id="processCards" class="process-residents" aria-label="Procesos del Dashboard" aria-live="polite"><p class="muted">Comprobando procesos…</p></div>
       </section>
     </div>
